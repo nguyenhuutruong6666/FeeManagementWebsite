@@ -18,14 +18,19 @@ export const createPolicy = async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) return sendError(res, errors.array()[0].msg, 400);
 
-  const { policyName, cycle, dueDate, standardAmount, rulesJson } = req.body;
+  const { policyName, cycle, dueDate, standardAmount, rulesJson, exemptions } = req.body;
+  const rawRules = rulesJson ?? exemptions;
   try {
+    let serializedRules = null;
+    if (rawRules) {
+      serializedRules = typeof rawRules === 'string' ? rawRules : JSON.stringify(rawRules);
+    }
     const policy = await prisma.feePolicy.create({
       data: {
         policyName, cycle, dueDate: new Date(dueDate),
         standardAmount: parseFloat(standardAmount),
-        rulesJson: rulesJson ? JSON.stringify(rulesJson) : null,
-        status: 'draft',
+        rulesJson: serializedRules,
+        status: 'Draft',
         createdBy: req.user.userId,
       },
     });
@@ -44,7 +49,7 @@ export const updatePolicy = async (req, res) => {
   try {
     const existing = await prisma.feePolicy.findUnique({ where: { id } });
     if (!existing) return sendError(res, 'Chính sách không tồn tại.', 404);
-    if (existing.status === 'Active') return sendError(res, 'Không thể chỉnh sửa chính sách đang hoạt động.', 400);
+    if (existing.status?.toLowerCase() === 'active') return sendError(res, 'Không thể chỉnh sửa chính sách đang hoạt động.', 400);
 
     const updated = await prisma.feePolicy.update({
       where: { id },
@@ -100,7 +105,7 @@ export const deletePolicy = async (req, res) => {
         const id = parseInt(req.params.id);
         const policy = await prisma.feePolicy.findUnique({ where: { id }});
         if(!policy) return sendError(res, 'Chính sách không tồn tại', 404);
-        if(policy.status === 'Active') return sendError(res, 'Không thể xóa chính sách đang hoạt động', 400);
+        if(policy.status?.toLowerCase() === 'active') return sendError(res, 'Không thể xóa chính sách đang hoạt động', 400);
 
         await prisma.feePolicy.delete({ where: { id } });
         return sendSuccess(res, null, 'Đã xóa chính sách thành công!');

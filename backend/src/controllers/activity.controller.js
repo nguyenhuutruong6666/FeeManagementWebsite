@@ -56,6 +56,7 @@ export const createActivity = async (req, res) => {
 export const approveActivity = async (req, res) => {
     try {
         const id = parseInt(req.params.id);
+        const { approvedBudget, approvalComment } = req.body || {};
         const activity = await prisma.activityProposal.findUnique({ where: { id } });
 
         if (!activity) return sendError(res, 'Không tìm thấy đề xuất', 404);
@@ -67,7 +68,8 @@ export const approveActivity = async (req, res) => {
                 status: 'approved',
                 approvedBy: req.user.userId,
                 approvedAt: new Date(),
-                approvedBudget: activity.estimatedBudget // Giả định duyệt toàn bộ kinh phí dự kiến
+                approvedBudget: approvedBudget !== undefined ? parseFloat(approvedBudget) : activity.estimatedBudget,
+                approvalComment: approvalComment || null,
             }
         });
 

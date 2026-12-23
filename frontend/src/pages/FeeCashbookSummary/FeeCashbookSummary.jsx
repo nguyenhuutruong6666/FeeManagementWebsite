@@ -1,111 +1,235 @@
-import { useState, useEffect } from 'react';
-import useAuthStore from '../../store/authStore';
-import { formatDate } from '../../utils/formatters';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowDownLeft, ArrowUpRight, Wallet, CheckCheck, ArrowLeftRight } from 'lucide-react';
+import useAuthStore from '../../store/authStore';
+import { formatDate, formatCurrency } from '../../utils/formatters';
 import api from '../../services/api';
-import './FeeCashbookSummary.scss';
 import { useToast } from '../../components/Common/ToastNotification';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Select } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { PageHeader } from '@/components/ui/page-header';
 
 const FeeCashbookSummary = () => {
-    const { user } = useAuthStore();
-    const user_role = user?.roleName;
-    const unitName = user?.unitBrand?.unit?.title ? `${user.unitBrand.unit.title} (${user.unitBrand.brand?.title})` : 'Không xác định';
-    
-    const [transactions, setTransactions] = useState([]);
-    const [currentBalance, setCurrentBalance] = useState(0);
-    const { toast } = useToast();
+  const { user } = useAuthStore();
+  const userRole = user?.roleName;
+  const isAdmin = user?.isAdmin === 1;
+  const unitName = user?.unitBrand?.unit?.title
+    ? `${user.unitBrand.unit.title} (${user.unitBrand.brand?.title})`
+    : 'Toàn hệ thống';
 
-    useEffect(() => {
-        const fetchCashbooks = async () => {
-            try {
-                const res = await api.get('/fee-cashbooks');
-                if (res.success) {
-                    const data = res.data || [];
-                    setTransactions(data);
-                    
-                    const balance = data.reduce((acc, curr) => {
-                        return curr.transactionType === 'income' 
-                            ? acc + curr.amount 
-                            : acc - curr.amount;
-                    }, 0);
-                    setCurrentBalance(balance);
-                }
-            } catch (err) {
-                toast.error('Lỗi khi tải dữ liệu sổ quỹ');
-            }
-        };
-        fetchCashbooks();
-    }, [toast]);
+  const currentYear = new Date().getFullYear();
+  const [year, setYear] = useState(currentYear);
+  const [transactions, setTransactions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
 
-    return (
-        <div className="container">
-            <div className="page-header">
-                <h2>Quản lý Sổ quỹ Đoàn phí</h2>
-                <p>Theo dõi luồng tiền thu chi và phê duyệt các khoản nộp/chuyển cấp dưới.</p>
+  const fetchCashbooks = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await api.get('/fee-cashbooks', { params: { year } });
+      if (res.success) setTransactions(res.data || []);
+    } catch {
+      toast.error('Lỗi khi tải dữ liệu sổ quỹ.');
+    } finally {
+      setLoading(false);
+    }
+  }, [year, toast]);
+
+  useEffect(() => {
+    fetchCashbooks();
+  }, [fetchCashbooks]);
+
+  const totalIncome = transactions
+    .filter((t) => t.transactionType === 'income')
+    .reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
+
+  const totalExpense = transactions
+    .filter((t) => t.transactionType !== 'income')
+    .reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
+
+  const currentBalance = totalIncome - totalExpense;
+
+  const years = [currentYear - 2, currentYear - 1, currentYear, currentYear + 1];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Quản lý Sổ quỹ Đoàn phí"
+        description={`${unitName} • Cấp quản lý: ${userRole || 'Quản trị viên'}`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-28">
+              <Select value={year} onChange={(e) => setYear(parseInt(e.target.value))}>
+                {years.map((y) => (
+                  <option key={y} value={y}>
+                    Năm {y}
+                  </option>
+                ))}
+              </Select>
             </div>
-            
-            <div className="action-toolbar">
-                <Link to="/feecashbooksummary/approve" className="btn-toolbar primary">
-                    <i className="ri-check-double-line"></i> Phê duyệt khoản thu
+            <Button variant="outline" asChild>
+              <Link to="/feecashbooksummary/approve">
+                <CheckCheck className="h-4 w-4" />
+                Phê duyệt khoản thu
+              </Link>
+            </Button>
+            {(isAdmin || ['BCH Chi đoàn', 'BCH Khoa'].includes(userRole)) && (
+              <Button asChild>
+                <Link to="/feecashbooksummary/transfer">
+                  <ArrowLeftRight className="h-4 w-4" />
+                  Phân bổ & Chuyển nộp
                 </Link>
-                {['BCH Chi đoàn', 'BCH Khoa'].includes(user_role) && (
-                    <Link to="/feecashbooksummary/transfer" className="btn-toolbar success">
-                        <i className="ri-arrow-left-right-line"></i> Phân bổ & Chuyển nộp
-                    </Link>
+              </Button>
+            )}
+          </div>
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Tổng thu năm {year}</CardTitle>
+            <ArrowDownLeft className="h-4 w-4 text-emerald-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-emerald-600">+{formatCurrency(totalIncome)}</div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Tổng chi năm {year}</CardTitle>
+            <ArrowUpRight className="h-4 w-4 text-destructive" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-destructive">-{formatCurrency(totalExpense)}</div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-primary/30 bg-primary/[0.03]">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-primary">Số dư hiện tại</CardTitle>
+            <Wallet className="h-4 w-4 text-primary" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-foreground">{formatCurrency(currentBalance)}</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Lịch sử Thu / Chi Sổ quỹ</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {/* Mobile Card List */}
+          <div className="divide-y divide-border md:hidden">
+            {loading ? (
+              <div className="py-10 text-center text-sm text-muted-foreground">Đang tải dữ liệu sổ quỹ...</div>
+            ) : transactions.length > 0 ? (
+              transactions.map((t) => {
+                const isIncome = t.transactionType === 'income';
+                return (
+                  <div key={t.id} className="p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <Badge variant={isIncome ? 'success' : 'destructive'}>
+                            {isIncome ? 'Thu' : 'Chi'}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">{formatDate(t.transactionDate)}</span>
+                        </div>
+                        <p className="font-medium text-sm text-foreground mt-1">{t.transactionCategory}</p>
+                      </div>
+                      <span
+                        className={`font-bold text-sm shrink-0 ${
+                          isIncome ? 'text-emerald-600' : 'text-destructive'
+                        }`}
+                      >
+                        {isIncome ? '+' : '-'}
+                        {formatCurrency(t.amount)}
+                      </span>
+                    </div>
+                    <div className="text-xs text-muted-foreground flex flex-col gap-0.5">
+                      <span>Đơn vị: {t.unitBrand?.unit?.title || '---'}</span>
+                      {t.description && <span>Ghi chú: {t.description}</span>}
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="py-10 text-center text-sm text-muted-foreground">
+                Chưa có giao dịch nào trong sổ quỹ năm {year}.
+              </div>
+            )}
+          </div>
+
+          {/* Desktop & Tablet Table */}
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ngày giao dịch</TableHead>
+                  <TableHead>Loại</TableHead>
+                  <TableHead>Hạng mục</TableHead>
+                  <TableHead>Đơn vị</TableHead>
+                  <TableHead className="text-right">Số tiền</TableHead>
+                  <TableHead>Ghi chú</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
+                      Đang tải dữ liệu sổ quỹ...
+                    </TableCell>
+                  </TableRow>
+                ) : transactions.length > 0 ? (
+                  transactions.map((t) => {
+                    const isIncome = t.transactionType === 'income';
+                    return (
+                      <TableRow key={t.id}>
+                        <TableCell className="whitespace-nowrap">{formatDate(t.transactionDate)}</TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          <Badge variant={isIncome ? 'success' : 'destructive'}>
+                            {isIncome ? 'Thu' : 'Chi'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="font-medium text-foreground">{t.transactionCategory}</TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {t.unitBrand?.unit?.title || '---'}
+                        </TableCell>
+                        <TableCell
+                          className={`text-right font-semibold whitespace-nowrap ${
+                            isIncome ? 'text-emerald-600' : 'text-destructive'
+                          }`}
+                        >
+                          {isIncome ? '+' : '-'}
+                          {formatCurrency(t.amount)}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground max-w-xs truncate">
+                          {t.description || '—'}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
+                      Chưa có giao dịch nào trong sổ quỹ năm {year}.
+                    </TableCell>
+                  </TableRow>
                 )}
-            </div>
-
-            <div className="cashbook-header-card">
-                <div className="unit-info">
-                    <h3><i className="ri-building-4-line" style={{color: '#64748b'}}></i> {unitName}</h3>
-                    <p>Cấp quản lý hệ thống: <strong>{user_role || 'Chưa rõ'}</strong></p>
-                </div>
-                
-                <div className="balance-badge">
-                    <h4>Tổng số dư (Đã duyệt)</h4>
-                    <p className="amount">{new Intl.NumberFormat('vi-VN').format(currentBalance)} đ</p>
-                </div>
-            </div>
-
-            <div className="data-table-card">
-                <h3 style={{marginTop: 0, marginBottom: '20px', fontSize: '1.1rem', color: '#0f172a'}}>Lịch sử Thu/Chi Sổ quỹ</h3>
-                <div className="table-wrapper">
-                    <table className="styled-table">
-                        <thead>
-                            <tr>
-                                <th>Ngày giao dịch</th>
-                                <th>Loại giao dịch</th>
-                                <th>Hạng mục</th>
-                                <th>Số tiền (VNĐ)</th>
-                                <th>Ghi chú</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {transactions.length > 0 ? transactions.map(t => (
-                                <tr key={t.id}>
-                                    <td>{formatDate(t.transactionDate)}</td>
-                                    <td>
-                                        <span className={`status-badge ${t.transactionType === 'income' ? 'success' : 'danger'}`}>
-                                            {t.transactionType === 'income' ? 'Thu' : 'Chi'}
-                                        </span>
-                                    </td>
-                                    <td style={{fontWeight: '500', color: '#0f172a'}}>{t.transactionCategory}</td>
-                                    <td style={{color: t.transactionType === 'income' ? '#10b981' : '#ef4444', fontWeight: 'bold'}}>
-                                        {t.transactionType === 'income' ? '+' : '-'}{new Intl.NumberFormat('vi-VN').format(t.amount)} đ
-                                    </td>
-                                    <td>{t.description || '-'}</td>
-                                </tr>
-                            )) : (
-                                <tr>
-                                    <td colSpan="5" style={{textAlign: 'center', padding: '30px'}}>Chưa có giao dịch nào trong sổ quỹ</td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    );
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
 };
 
 export default FeeCashbookSummary;

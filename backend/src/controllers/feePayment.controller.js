@@ -11,16 +11,23 @@ export const createPayment = async (req, res) => {
   const payerId = req.user.userId;
 
   try {
-    const obligation = await prisma.feeObligation.findUnique({ where: { id: obligationId } });
+    const obligation = await prisma.feeObligation.findUnique({ where: { id: parseInt(obligationId) } });
     if (!obligation || obligation.status === 'Đã nộp') {
        return sendError(res, 'Nghĩa vụ không tồn tại hoặc đã được nộp.', 400);
+    }
+
+    const existingPending = await prisma.feePayment.findFirst({
+      where: { obligationId: obligation.id, status: 'Pending' }
+    });
+    if (existingPending) {
+      return sendError(res, 'Nghĩa vụ này đã có yêu cầu nộp tiền mặt đang chờ BCH xác nhận.', 400);
     }
 
     const transactionCode = generateTransactionCode();
     
     const payment = await prisma.feePayment.create({
       data: {
-        obligationId,
+        obligationId: obligation.id,
         payerId,
         paymentMethod: method,
         amount: parseFloat(amount),
@@ -32,15 +39,18 @@ export const createPayment = async (req, res) => {
 
     if (method === 'Cash') {
       if (payment.collectorId) {
-
         await confirmCashPaymentLogic(payment.id, payment.collectorId);
         return sendSuccess(res, payment, 'Nộp tiền mặt thành công (Được BCH xác nhận tự động).');
       }
       return sendSuccess(res, payment, 'Đã ghi nhận nộp tiền mặt. Đang chờ BCH Chi đoàn xác nhận.');
     } else if (method === 'VNPAY') {
-
-      const paymentUrl = `${process.env.VNPAY_URL}?vnp_TxnRef=${transactionCode}&vnp_Amount=${amount*100}`;
-      return sendSuccess(res, { paymentUrl }, 'Chuyển hướng đến VNPay...');
+      if (process.env.VNPAY_URL) {
+        const paymentUrl = `${process.env.VNPAY_URL}?vnp_TxnRef=${transactionCode}&vnp_Amount=${amount * 100}`;
+        return sendSuccess(res, { paymentUrl, payment }, 'Chuyển hướng đến VNPay...');
+      }
+      // Fallback sandbox mode when VNPAY_URL is not configured
+      await confirmCashPaymentLogic(payment.id, payerId);
+      return sendSuccess(res, { payment, sandboxCompleted: true }, 'Thanh toán trực tuyến (Chế độ giả lập VNPay) thành công!');
     }
 
   } catch (err) {
@@ -49,10 +59,17 @@ export const createPayment = async (req, res) => {
 };
 
 const confirmCashPaymentLogic = async (paymentId, collectorId) => {
-    const payment = await prisma.feePayment.findUnique({ where: { id: paymentId } });
+    const payment = await prisma.feePayment.findUnique({
+      where: { id: parseInt(paymentId) },
+      include: {
+        payer: { select: { fullName: true, unitId: true } },
+        obligation: { select: { periodLabel: true } },
+      },
+    });
+    if (!payment) throw new Error('Không tìm thấy giao dịch thanh toán.');
     
     await prisma.feePayment.update({
-        where: { id: paymentId },
+        where: { id: payment.id },
         data: { status: 'Success', paymentDate: new Date(), collectorId }
     });
     
@@ -61,11 +78,11 @@ const confirmCashPaymentLogic = async (paymentId, collectorId) => {
         data: { status: 'Đã nộp' }
     });
 
-    const receiptCode = generateReceiptCode(paymentId);
+    const receiptCode = generateReceiptCode(payment.id);
     
     const receipt = await prisma.feeReceipt.create({
         data: {
-            paymentId,
+            paymentId: payment.id,
             receiptCode,
             issuedBy: collectorId,
             amount: payment.amount
@@ -73,9 +90,23 @@ const confirmCashPaymentLogic = async (paymentId, collectorId) => {
     });
 
     await prisma.feePayment.update({
-        where: { id: paymentId },
+        where: { id: payment.id },
         data: { receiptId: receipt.id }
     });
+
+    if (payment.payer?.unitId) {
+      await prisma.feeCashbook.create({
+        data: {
+          unitId: payment.payer.unitId,
+          transactionType: 'income',
+          transactionCategory: `Thu đoàn phí (${payment.obligation?.periodLabel || 'Kỳ phí'})`,
+          amount: payment.amount,
+          transactionDate: new Date(),
+          description: `Thu phí từ ${payment.payer.fullName} (${payment.paymentMethod}) - Mã GD: ${payment.transactionCode}`,
+          recordedBy: collectorId,
+        },
+      });
+    }
 };
 
 export const confirmCashPayment = async (req, res) => {
@@ -99,9 +130,12 @@ export const getAllPayments = async (req, res) => {
     if (status) whereClause.status = status;
     // Filter by method
     if (method) whereClause.paymentMethod = method;
-    // Filter by search (transaction code)
+    // Filter by search (transaction code or payer full name)
     if (search) {
-      whereClause.transactionCode = { contains: search, mode: 'insensitive' };
+      whereClause.OR = [
+        { transactionCode: { contains: search, mode: 'insensitive' } },
+        { payer: { fullName: { contains: search, mode: 'insensitive' } } },
+      ];
     }
 
     // Scope by role

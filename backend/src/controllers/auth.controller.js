@@ -14,7 +14,7 @@ export const login = async (req, res) => {
   const { userName, password } = req.body;
   try {
     const user = await prisma.user.findFirst({
-      where: { OR: [{ userName }, { email: userName }] },
+      where: { OR: [{ userName }, { email: userName }, { identifyCard: userName }] },
       include: { unitBrand: { include: { unit: true, brand: true } } },
     });
 

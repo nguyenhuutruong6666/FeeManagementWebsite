@@ -6,9 +6,20 @@ import { sendRemindEmail } from '../utils/mailer.js';
 
 export const getMyObligations = async (req, res) => {
   try {
+    const showAll = req.query.status === 'all';
+    const whereClause = showAll
+      ? { userId: req.user.userId }
+      : { userId: req.user.userId, status: 'Chưa nộp' };
+
     const obligations = await prisma.feeObligation.findMany({
-      where: { userId: req.user.userId, status: 'Chưa nộp' },
-      include: { policy: true },
+      where: whereClause,
+      include: {
+        policy: true,
+        payments: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+      },
       orderBy: { dueDate: 'asc' },
     });
     return sendSuccess(res, obligations);
@@ -21,11 +32,21 @@ export const generateObligations = async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) return sendError(res, errors.array()[0].msg, 400);
 
-  const { policyId, periodLabel } = req.body;
+  const policyId = parseInt(req.body.policyId);
+  const { periodLabel } = req.body;
   
   try {
     const policy = await prisma.feePolicy.findUnique({ where: { id: policyId } });
     if (!policy) return sendError(res, 'Chính sách không tồn tại', 404);
+
+    let rules = {};
+    if (policy.rulesJson) {
+      try {
+        rules = JSON.parse(policy.rulesJson);
+      } catch {
+        rules = {};
+      }
+    }
 
     const users = await prisma.user.findMany({
       where: { roleName: { in: ['Đoàn viên', 'BCH Chi đoàn', 'BCH Khoa', 'BCH Trường'] } }
@@ -36,13 +57,23 @@ export const generateObligations = async (req, res) => {
 
     for (const u of users) {
       try {
+        const existing = await prisma.feeObligation.findFirst({
+          where: { userId: u.userId, policyId: policy.id, periodLabel }
+        });
+        if (existing) {
+          failed++;
+          continue;
+        }
+        const customAmount = u.roleName && rules[u.roleName] !== undefined
+          ? parseFloat(rules[u.roleName])
+          : parseFloat(policy.standardAmount);
         const refCode = generateReferenceCode(u.identifyCard || u.userId, periodLabel);
         await prisma.feeObligation.create({
           data: {
             userId: u.userId,
             policyId: policy.id,
             periodLabel,
-            amount: policy.standardAmount,
+            amount: isNaN(customAmount) ? policy.standardAmount : customAmount,
             dueDate: policy.dueDate,
             status: 'Chưa nộp',
             referenceCode: refCode

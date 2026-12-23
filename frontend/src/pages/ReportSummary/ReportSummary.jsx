@@ -1,162 +1,264 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { PieChart, Wallet, CalendarCheck } from 'lucide-react';
 import useAuthStore from '../../store/authStore';
-import './ReportSummary.scss';
 import api from '../../services/api';
 import { useToast } from '../../components/Common/ToastNotification';
+import { formatCurrency } from '../../utils/formatters';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Select } from '@/components/ui/select';
+import { PageHeader } from '@/components/ui/page-header';
 
 const ReportSummary = () => {
-    const { user } = useAuthStore();
-    const userRole = user?.roleName;
-    const isAdmin = user?.isAdmin === 1;
+  const { user } = useAuthStore();
+  const userRole = user?.roleName;
+  const isAdmin = user?.isAdmin === 1;
+  const allowedRoles = ['BCH Trường', 'BCH Khoa', 'BCH Chi đoàn'];
+  const hasAccess = isAdmin || allowedRoles.includes(userRole);
 
-    const [summary, setSummary] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [year, setYear] = useState(new Date().getFullYear());
-    const { toast } = useToast();
+  const currentYear = new Date().getFullYear();
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [year, setYear] = useState(currentYear);
+  const { toast } = useToast();
 
-    const allowedRoles = ['BCH Trường', 'BCH Khoa', 'BCH Chi đoàn'];
-
-    useEffect(() => {
-        if (!isAdmin && !allowedRoles.includes(userRole)) return;
-        fetchReport();
-    }, [year]);
-
-    const fetchReport = async () => {
-        try {
-            setLoading(true);
-            const res = await api.get('/reports/summary', { params: { year } });
-            if (res.success) {
-                setSummary(res.data);
-            }
-        } catch (err) {
-            toast.error(err.message || 'Không thể tải báo cáo tổng hợp.');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    if (!isAdmin && !allowedRoles.includes(userRole)) {
-        return <div className="container"><p className="error">Bạn không có quyền truy cập chức năng này.</p></div>;
+  const fetchReport = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await api.get('/reports/summary', { params: { year } });
+      if (res.success) setSummary(res.data);
+    } catch (err) {
+      toast.error(err.message || 'Không thể tải báo cáo tổng hợp.');
+    } finally {
+      setLoading(false);
     }
+  }, [year, toast]);
 
-    if (loading) return <div className="container"><p style={{padding: '40px', textAlign: 'center'}}>Đang tải báo cáo...</p></div>;
+  useEffect(() => {
+    if (hasAccess) fetchReport();
+  }, [hasAccess, fetchReport]);
 
-    if (!summary) return <div className="container"><p>Không có dữ liệu.</p></div>;
+  if (!hasAccess) {
+    return <p className="text-sm text-destructive">Bạn không có quyền truy cập chức năng này.</p>;
+  }
 
-    const collectionRate = summary.totalMembers ? Math.round((summary.paidMembers / summary.totalMembers) * 100) : 0;
+  const years = [currentYear - 3, currentYear - 2, currentYear - 1, currentYear];
 
-    const radius = 60;
-    const circumference = 2 * Math.PI * radius;
-    const dashoffset = circumference - (collectionRate / 100) * circumference;
+  const collectionRate = summary?.totalMembers
+    ? Math.round((summary.paidMembers / summary.totalMembers) * 100)
+    : 0;
+  const radius = 56;
+  const circumference = 2 * Math.PI * radius;
+  const dashoffset = circumference - (collectionRate / 100) * circumference;
 
-    return (
-        <div className="container">
-            <div className="page-header" style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px'}}>
+  const netBalance = summary ? Number(summary.totalIncome) - Number(summary.totalExpense) : 0;
+  const expenseRatio =
+    summary && Number(summary.totalIncome) > 0
+      ? Math.min(100, Math.round((Number(summary.totalExpense) / Number(summary.totalIncome)) * 100))
+      : 0;
+  const approvedRatio =
+    summary && summary.totalActivities > 0
+      ? Math.round((summary.approvedActivities / summary.totalActivities) * 100)
+      : 0;
+  const activeRatio =
+    summary && summary.totalActivities > 0
+      ? Math.round((summary.activeActivities / summary.totalActivities) * 100)
+      : 0;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Báo cáo tổng hợp"
+        description={`Thống kê trực quan tình hình thu chi đoàn phí và hoạt động năm ${year}`}
+        actions={
+          <div className="w-32">
+            <Select value={year} onChange={(e) => setYear(parseInt(e.target.value))}>
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  Năm {y}
+                </option>
+              ))}
+            </Select>
+          </div>
+        }
+      />
+
+      {loading ? (
+        <Card>
+          <CardContent className="py-16 text-center text-sm text-muted-foreground">
+            Đang tải báo cáo...
+          </CardContent>
+        </Card>
+      ) : !summary ? (
+        <Card>
+          <CardContent className="py-16 text-center text-sm text-muted-foreground">
+            Không có dữ liệu báo cáo.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {/* Collection rate */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-50 text-violet-600">
+                  <PieChart className="h-4 w-4" />
+                </div>
                 <div>
-                    <h2>Báo cáo tổng hợp hoạt động</h2>
-                    <p>Thống kê trực quan tình hình thu chi đoàn phí và tiến độ nộp của đoàn viên năm {year}.</p>
+                  <CardTitle>Tỷ lệ thu đoàn phí</CardTitle>
+                  <CardDescription>Tiến độ hoàn thành của đoàn viên</CardDescription>
                 </div>
-                <div style={{display: 'flex', alignItems: 'center', gap: '8px'}}>
-                    <label style={{fontWeight: '600', color: '#475569'}}>Năm:</label>
-                    <select
-                        value={year}
-                        onChange={(e) => setYear(parseInt(e.target.value))}
-                        style={{padding: '8px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', fontWeight: '600'}}
-                    >
-                        {[2023, 2024, 2025, 2026].map(y => (
-                            <option key={y} value={y}>{y}</option>
-                        ))}
-                    </select>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div className="relative flex items-center justify-center py-2">
+                <svg className="h-36 w-36 -rotate-90">
+                  <circle cx="72" cy="72" r={radius} className="fill-none stroke-muted" strokeWidth="10" />
+                  <circle
+                    cx="72"
+                    cy="72"
+                    r={radius}
+                    className="fill-none stroke-violet-600 transition-all duration-500"
+                    strokeWidth="10"
+                    strokeLinecap="round"
+                    style={{ strokeDasharray: circumference, strokeDashoffset: dashoffset }}
+                  />
+                </svg>
+                <div className="absolute flex flex-col items-center">
+                  <span className="text-2xl font-bold text-foreground">{collectionRate}%</span>
+                  <span className="text-xs text-muted-foreground">Đã nộp</span>
                 </div>
-            </div>
-            
-            <div className="report-grid">
-                {/* Tỉ lệ thu đoàn phí */}
-                <div className="report-card-modern">
-                    <h3><i className="ri-pie-chart-2-line" style={{color: '#8b5cf6'}}></i> Tỷ lệ thu đoàn phí</h3>
-                    
-                    <div className="stat-circle">
-                        <svg>
-                            <circle className="bg" cx="75" cy="75" r={radius} />
-                            <circle className="progress" cx="75" cy="75" r={radius} 
-                                    style={{strokeDasharray: circumference, strokeDashoffset: dashoffset, stroke: '#8b5cf6'}} />
-                        </svg>
-                        <div className="percentage">{collectionRate}%</div>
-                    </div>
-                    
-                    <div className="chart-bar">
-                        <div className="label-row"><span>Đã nộp:</span><span className="value">{summary.paidMembers} / {summary.totalMembers} HV</span></div>
-                        <div className="progress-track"><div className="progress-fill" style={{width: `${collectionRate}%`, background: '#8b5cf6'}}></div></div>
-                    </div>
-                    <div className="chart-bar">
-                        <div className="label-row"><span>Chưa nộp:</span><span className="value" style={{color: '#ef4444'}}>{summary.unpaidMembers} HV</span></div>
-                        <div className="progress-track"><div className="progress-fill" style={{width: `${100 - collectionRate}%`, background: '#ef4444'}}></div></div>
-                    </div>
-                </div>
-                
-                {/* Thu chi tài chính */}
-                <div className="report-card-modern">
-                    <h3><i className="ri-wallet-3-line" style={{color: '#10b981'}}></i> Thu - Chi tài khoản</h3>
-                    
-                    <div style={{textAlign: 'center', margin: '15px 0'}}>
-                        <p style={{color: '#64748b', margin: 0, fontSize: '0.9rem'}}>Thay đổi số dư</p>
-                        <h2 style={{margin: '5px 0', color: '#10b981', fontSize: '2rem'}}>
-                            {Number(summary.totalIncome) - Number(summary.totalExpense) >= 0 ? '+' : ''}
-                            {new Intl.NumberFormat('vi-VN').format(Number(summary.totalIncome) - Number(summary.totalExpense))}{' '}
-                            <span style={{fontSize:'1rem'}}>VND</span>
-                        </h2>
-                    </div>
+              </div>
 
-                    <div className="chart-bar">
-                        <div className="label-row"><span>Tổng thu:</span><span className="value">{new Intl.NumberFormat('vi-VN').format(summary.totalIncome)} đ</span></div>
-                        <div className="progress-track"><div className="progress-fill" style={{width: '100%', background: '#10b981'}}></div></div>
-                    </div>
-                    
-                    <div className="chart-bar">
-                        <div className="label-row"><span>Tổng chi:</span><span className="value">{new Intl.NumberFormat('vi-VN').format(summary.totalExpense)} đ</span></div>
-                        <div className="progress-track">
-                            <div className="progress-fill" style={{
-                                width: `${summary.totalIncome > 0 ? (Number(summary.totalExpense) / Number(summary.totalIncome)) * 100 : 0}%`,
-                                background: '#f59e0b'
-                            }}></div>
-                        </div>
-                    </div>
+              <div className="space-y-3 text-sm">
+                <div className="space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Đã nộp</span>
+                    <span className="font-semibold">
+                      {summary.paidMembers} / {summary.totalMembers} ĐV
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-muted overflow-hidden">
+                    <div className="h-full bg-violet-600 rounded-full" style={{ width: `${collectionRate}%` }} />
+                  </div>
                 </div>
 
-                {/* Hoạt động */}
-                <div className="report-card-modern">
-                    <h3><i className="ri-task-line" style={{color: '#0ea5e9'}}></i> Tình hình Xét duyệt</h3>
-                    
-                    <div style={{textAlign: 'center', margin: '15px 0'}}>
-                        <p style={{color: '#64748b', margin: 0, fontSize: '0.9rem'}}>Tổng cộng</p>
-                        <h2 style={{margin: '5px 0', color: '#0f172a', fontSize: '2rem'}}>
-                            {summary.totalActivities} <span style={{fontSize:'1rem'}}>Hoạt động</span>
-                        </h2>
-                    </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Chưa nộp</span>
+                    <span className="font-semibold text-destructive">{summary.unpaidMembers} ĐV</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-muted overflow-hidden">
+                    <div
+                      className="h-full bg-destructive rounded-full"
+                      style={{ width: `${100 - collectionRate}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
-                    <div className="chart-bar">
-                        <div className="label-row"><span>Đã phê duyệt:</span><span className="value">{summary.approvedActivities}</span></div>
-                        <div className="progress-track">
-                            <div className="progress-fill" style={{
-                                width: `${summary.totalActivities > 0 ? (summary.approvedActivities / summary.totalActivities) * 100 : 0}%`,
-                                background: '#0ea5e9'
-                            }}></div>
-                        </div>
-                    </div>
-                    <div className="chart-bar">
-                        <div className="label-row"><span>Đang thực hiện / chờ duyệt:</span><span className="value">{summary.activeActivities}</span></div>
-                        <div className="progress-track">
-                            <div className="progress-fill" style={{
-                                width: `${summary.totalActivities > 0 ? (summary.activeActivities / summary.totalActivities) * 100 : 0}%`,
-                                background: '#94a3b8'
-                            }}></div>
-                        </div>
-                    </div>
+          {/* Income / Expense */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                  <Wallet className="h-4 w-4" />
+                </div>
+                <div>
+                  <CardTitle>Thu - Chi tài chính</CardTitle>
+                  <CardDescription>Tổng hợp sổ quỹ năm {year}</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="rounded-xl bg-muted/40 border border-border p-4 text-center">
+                <p className="text-xs text-muted-foreground">Chênh lệch thu chi</p>
+                <p
+                  className={`mt-1 text-2xl font-bold ${
+                    netBalance >= 0 ? 'text-emerald-600' : 'text-destructive'
+                  }`}
+                >
+                  {netBalance >= 0 ? '+' : ''}
+                  {formatCurrency(netBalance)}
+                </p>
+              </div>
+
+              <div className="space-y-3 text-sm">
+                <div className="space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Tổng thu</span>
+                    <span className="font-semibold text-emerald-600">{formatCurrency(summary.totalIncome)}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-muted overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-600 rounded-full"
+                      style={{ width: Number(summary.totalIncome) > 0 ? '100%' : '0%' }}
+                    />
+                  </div>
                 </div>
 
-            </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Tổng chi</span>
+                    <span className="font-semibold text-amber-600">{formatCurrency(summary.totalExpense)}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-muted overflow-hidden">
+                    <div className="h-full bg-amber-500 rounded-full" style={{ width: `${expenseRatio}%` }} />
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Activities */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+                  <CalendarCheck className="h-4 w-4" />
+                </div>
+                <div>
+                  <CardTitle>Tình hình hoạt động</CardTitle>
+                  <CardDescription>Tiến độ xét duyệt phong trào</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="rounded-xl bg-muted/40 border border-border p-4 text-center">
+                <p className="text-xs text-muted-foreground">Tổng đề xuất hoạt động</p>
+                <p className="mt-1 text-2xl font-bold text-foreground">
+                  {summary.totalActivities} <span className="text-sm font-normal text-muted-foreground">hoạt động</span>
+                </p>
+              </div>
+
+              <div className="space-y-3 text-sm">
+                <div className="space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Đã phê duyệt</span>
+                    <span className="font-semibold text-sky-600">{summary.approvedActivities}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-muted overflow-hidden">
+                    <div className="h-full bg-sky-600 rounded-full" style={{ width: `${approvedRatio}%` }} />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Đang chờ duyệt</span>
+                    <span className="font-semibold text-slate-600">{summary.activeActivities}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-muted overflow-hidden">
+                    <div className="h-full bg-slate-400 rounded-full" style={{ width: `${activeRatio}%` }} />
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         </div>
-    );
+      )}
+    </div>
+  );
 };
 
 export default ReportSummary;

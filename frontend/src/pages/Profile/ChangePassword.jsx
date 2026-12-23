@@ -1,194 +1,171 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, Lock, ArrowLeft, ShieldCheck } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../components/Common/ToastNotification';
 import ConfirmModal from '../../components/Common/ConfirmModal';
-import './Profile.scss';
-
-// SVG Icons cho Show/Hide Mật khẩu
-const IconEye = () => (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" />
-    </svg>
-);
-const IconEyeOff = () => (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-        <line x1="1" y1="1" x2="23" y2="23" />
-    </svg>
-);
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { PageHeader } from '@/components/ui/page-header';
 
 const ChangePassword = () => {
-    const navigate = useNavigate();
-    const { toast } = useToast();
+  const navigate = useNavigate();
+  const { toast } = useToast();
 
-    const [formData, setFormData] = useState({
-        currentPassword: '',
-        newPassword: '',
-        confirmPassword: ''
-    });
+  const [formData, setFormData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
-    const [showCurrent, setShowCurrent] = useState(false);
-    const [showNew, setShowNew] = useState(false);
-    const [showConfirm, setShowConfirm] = useState(false);
-    const [loading, setLoading] = useState(false);
-    
-    // State cho popup xác nhận
-    const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
 
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-        setFormData(prev => ({ ...prev, [name]: value }));
-    };
+  const handlePreSubmit = (e) => {
+    e.preventDefault();
+    if (!formData.currentPassword) {
+      toast.warning('Vui lòng nhập mật khẩu hiện tại.');
+      return;
+    }
+    if (formData.newPassword.length < 6) {
+      toast.warning('Mật khẩu mới phải có ít nhất 6 ký tự.');
+      return;
+    }
+    if (formData.newPassword !== formData.confirmPassword) {
+      toast.warning('Mật khẩu xác nhận không khớp.');
+      return;
+    }
+    setIsConfirmOpen(true);
+  };
 
-    const validateForm = () => {
-        if (!formData.currentPassword) {
-            toast.warning('Vui lòng nhập mật khẩu hiện tại.');
-            return false;
+  const handleSubmit = async () => {
+    setIsConfirmOpen(false);
+    setLoading(true);
+    try {
+      const res = await api.post('/auth/change-password', formData);
+      if (res.success) {
+        toast.success(res.message || 'Đổi mật khẩu thành công!');
+        setTimeout(() => navigate('/profile'), 1200);
+      }
+    } catch (error) {
+      toast.error(error.message || 'Đổi mật khẩu thất bại. Kiểm tra lại mật khẩu hiện tại.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fields = [
+    {
+      name: 'currentPassword',
+      label: 'Mật khẩu hiện tại',
+      placeholder: 'Nhập mật khẩu hiện tại',
+      show: showCurrent,
+      toggle: () => setShowCurrent((p) => !p),
+    },
+    {
+      name: 'newPassword',
+      label: 'Mật khẩu mới',
+      placeholder: 'Ít nhất 6 ký tự',
+      show: showNew,
+      toggle: () => setShowNew((p) => !p),
+    },
+    {
+      name: 'confirmPassword',
+      label: 'Xác nhận mật khẩu mới',
+      placeholder: 'Nhập lại mật khẩu mới',
+      show: showConfirm,
+      toggle: () => setShowConfirm((p) => !p),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Đổi mật khẩu"
+        description="Cập nhật mật khẩu định kỳ để bảo vệ tài khoản của bạn"
+        actions={
+          <Button variant="outline" asChild>
+            <Link to="/profile">
+              <ArrowLeft className="h-4 w-4" />
+              Quay lại hồ sơ
+            </Link>
+          </Button>
         }
-        if (formData.newPassword.length < 6) {
-            toast.warning('Mật khẩu mới phải có ít nhất 6 ký tự.');
-            return false;
-        }
-        if (formData.newPassword !== formData.confirmPassword) {
-            toast.warning('Mật khẩu xác nhận không khớp.');
-            return false;
-        }
-        return true;
-    };
+      />
 
-    const handlePreSubmit = (e) => {
-        e.preventDefault();
-        if (validateForm()) {
-            setIsConfirmOpen(true);
-        }
-    };
-
-    const handleSubmit = async () => {
-        setIsConfirmOpen(false);
-        setLoading(true);
-        try {
-            const res = await api.post('/auth/change-password', formData);
-            if (res.success) {
-                toast.success(res.message || 'Đổi mật khẩu thành công!');
-                // Đợi một chút để người dùng đọc thông báo rồi chuyển hướng
-                setTimeout(() => {
-                    navigate('/profile');
-                }, 1500);
-            }
-        } catch (error) {
-            toast.error(error.message || 'Đổi mật khẩu thất bại. Kiểm tra lại mật khẩu hiện tại.');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    return (
-        <div className="container">
-            <div className="page-header">
-                <h2>Đổi mật khẩu</h2>
-                <p>Cập nhật mật khẩu để bảo vệ tài khoản của bạn</p>
+      <Card className="max-w-lg mx-auto">
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <ShieldCheck className="h-5 w-5" />
             </div>
-
-            <div className="auth-card-wrapper">
-                <div className="password-card">
-                    <div className="card-icon-header">
-                        <div className="icon-circle shadow-pulse" style={{ background: '#eff6ff', color: '#3b82f6' }}>
-                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                            </svg>
-                        </div>
-                    </div>
-
-                    <form className="password-form" onSubmit={handlePreSubmit}>
-                        
-                        <div className="form-group-modern" style={{ position: 'relative' }}>
-                            <label>Mật khẩu hiện tại</label>
-                            <input 
-                                type={showCurrent ? 'text' : 'password'} 
-                                name="currentPassword"
-                                required 
-                                placeholder="Nhập mật khẩu hiện tại" 
-                                value={formData.currentPassword}
-                                onChange={handleChange}
-                                style={{ paddingRight: '40px' }}
-                            />
-                            <button 
-                                type="button" 
-                                className="toggle-password-btn" 
-                                onClick={() => setShowCurrent(!showCurrent)}
-                                style={{ position: 'absolute', right: '12px', top: '38px', background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer' }}
-                            >
-                                {showCurrent ? <IconEyeOff /> : <IconEye />}
-                            </button>
-                        </div>
-                        
-                        <div className="form-group-modern" style={{ position: 'relative' }}>
-                            <label>Mật khẩu mới</label>
-                            <input 
-                                type={showNew ? 'text' : 'password'} 
-                                name="newPassword"
-                                required 
-                                placeholder="Nhập mật khẩu mới" 
-                                value={formData.newPassword}
-                                onChange={handleChange}
-                                style={{ paddingRight: '40px' }}
-                            />
-                            <button 
-                                type="button" 
-                                className="toggle-password-btn" 
-                                onClick={() => setShowNew(!showNew)}
-                                style={{ position: 'absolute', right: '12px', top: '38px', background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer' }}
-                            >
-                                {showNew ? <IconEyeOff /> : <IconEye />}
-                            </button>
-                        </div>
-                        
-                        <div className="form-group-modern" style={{ position: 'relative' }}>
-                            <label>Xác nhận mật khẩu mới</label>
-                            <input 
-                                type={showConfirm ? 'text' : 'password'} 
-                                name="confirmPassword"
-                                required 
-                                placeholder="Nhập lại mật khẩu mới" 
-                                value={formData.confirmPassword}
-                                onChange={handleChange}
-                                style={{ paddingRight: '40px' }}
-                            />
-                            <button 
-                                type="button" 
-                                className="toggle-password-btn" 
-                                onClick={() => setShowConfirm(!showConfirm)}
-                                style={{ position: 'absolute', right: '12px', top: '38px', background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer' }}
-                            >
-                                {showConfirm ? <IconEyeOff /> : <IconEye />}
-                            </button>
-                        </div>
-
-                        <div className="form-actions-row">
-                            <button type="submit" className="btn-primary btn-block" disabled={loading}>
-                                {loading ? 'Đang xử lý...' : 'Lưu thay đổi'}
-                            </button>
-                            <Link to="/profile" className="btn-secondary btn-block">Hủy bỏ</Link>
-                        </div>
-                    </form>
+            <div>
+              <CardTitle>Bảo mật tài khoản</CardTitle>
+              <CardDescription>Mật khẩu mới phải có tối thiểu 6 ký tự</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handlePreSubmit} className="space-y-4">
+            {fields.map((field) => (
+              <div key={field.name} className="space-y-2">
+                <Label htmlFor={field.name}>{field.label}</Label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id={field.name}
+                    type={field.show ? 'text' : 'password'}
+                    name={field.name}
+                    placeholder={field.placeholder}
+                    className="pl-9 pr-10"
+                    value={formData[field.name]}
+                    onChange={handleChange}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={field.toggle}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    {field.show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </div>
-            </div>
+              </div>
+            ))}
 
-            <ConfirmModal
-                isOpen={isConfirmOpen}
-                toggle={() => setIsConfirmOpen(false)}
-                title="Xác nhận đổi mật khẩu"
-                message="Bạn có chắc chắn muốn thay đổi mật khẩu không? Nếu tiếp tục, mật khẩu mới sẽ được cập nhật và bạn sẽ sử dụng nó cho các lần đăng nhập tiếp theo."
-                onConfirm={handleSubmit}
-                confirmText="Đồng ý thay đổi"
-                cancelText="Hủy"
-                variant="info"
-            />
-        </div>
-    );
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" className="w-full sm:w-auto" asChild>
+                <Link to="/profile">Hủy bỏ</Link>
+              </Button>
+              <Button type="submit" className="w-full sm:w-auto" disabled={loading}>
+                {loading ? 'Đang xử lý...' : 'Lưu thay đổi'}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <ConfirmModal
+        isOpen={isConfirmOpen}
+        toggle={() => setIsConfirmOpen(false)}
+        title="Xác nhận đổi mật khẩu"
+        message="Bạn có chắc chắn muốn thay đổi mật khẩu không? Mật khẩu mới sẽ được áp dụng cho các lần đăng nhập tiếp theo."
+        onConfirm={handleSubmit}
+        confirmText="Đồng ý thay đổi"
+        cancelText="Hủy"
+        variant="info"
+      />
+    </div>
+  );
 };
 
 export default ChangePassword;

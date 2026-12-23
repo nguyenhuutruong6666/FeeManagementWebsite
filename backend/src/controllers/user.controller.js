@@ -53,7 +53,7 @@ export const createUser = async (req, res) => {
         userName, fullName, email, password: hashed,
         gender: gender !== undefined ? parseInt(gender) : null,
         identifyCard, roleName,
-        isAdmin: isAdmin ? 1 : 0,
+        isAdmin: isAdmin || roleName === 'Quản trị viên' ? 1 : 0,
         unitId: unitId ? parseInt(unitId) : null,
         birthDate: birthDate ? new Date(birthDate) : null,
         joinDate: joinDate ? new Date(joinDate) : null,

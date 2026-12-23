@@ -1,83 +1,70 @@
-import React from 'react';
-import './ConfirmModal.scss';
+import { AlertTriangle, Info, Trash2 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 
 const VARIANT_CONFIG = {
-    danger: {
-        iconClass: 'ri-error-warning-line',
-        iconColor: '#dc2626',
-        btnClass: 'btn-danger',
-        headerIcon: 'ri-delete-bin-line',
-    },
-    warning: {
-        iconClass: 'ri-alert-line',
-        iconColor: '#d97706',
-        btnClass: 'btn-warning',
-        headerIcon: 'ri-alert-line',
-    },
-    info: {
-        iconClass: 'ri-information-line',
-        iconColor: '#3b82f6',
-        btnClass: 'btn-info',
-        headerIcon: 'ri-information-line',
-    },
+  danger: {
+    Icon: Trash2,
+    iconBg: 'bg-red-100 text-red-600',
+    btnVariant: 'destructive',
+  },
+  warning: {
+    Icon: AlertTriangle,
+    iconBg: 'bg-amber-100 text-amber-600',
+    btnVariant: 'warning',
+  },
+  info: {
+    Icon: Info,
+    iconBg: 'bg-sky-100 text-sky-600',
+    btnVariant: 'default',
+  },
 };
 
 const ConfirmModal = ({
-    isOpen,
-    toggle,
-    title,
-    message,
-    onConfirm,
-    confirmText = 'Xác nhận',
-    cancelText = 'Hủy',
-    variant = 'danger',
+  isOpen,
+  toggle,
+  title,
+  message,
+  onConfirm,
+  confirmText = 'Xác nhận',
+  cancelText = 'Hủy',
+  variant = 'danger',
 }) => {
-    if (!isOpen) return null;
+  const config = VARIANT_CONFIG[variant] || VARIANT_CONFIG.danger;
+  const Icon = config.Icon;
 
-    const config = VARIANT_CONFIG[variant] || VARIANT_CONFIG.danger;
-
-    const handleConfirm = () => {
-        onConfirm();
-    };
-
-    return (
-        <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) toggle(); }}>
-            <div className="modal-content custom-modal">
-
-                {/* Header */}
-                <div className="modal-header">
-                    <h5 className="modal-title">
-                        <i className={config.headerIcon} style={{ color: config.iconColor }}></i>
-                        {title}
-                    </h5>
-                    <button type="button" className="btn-close" onClick={toggle} aria-label="Đóng">
-                        <i className="ri-close-line"></i>
-                    </button>
-                </div>
-
-                {/* Body */}
-                <div className="modal-body">
-                    <div className="icon-wrapper">
-                        <div className={`icon-circle bg-${variant}`}>
-                            <i className={config.iconClass}></i>
-                        </div>
-                    </div>
-                    <p>{message}</p>
-                </div>
-
-                {/* Footer */}
-                <div className="modal-footer">
-                    <button type="button" className="btn btn-secondary" onClick={toggle}>
-                        {cancelText}
-                    </button>
-                    <button type="button" className={`btn ${config.btnClass}`} onClick={handleConfirm}>
-                        {confirmText}
-                    </button>
-                </div>
-
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) toggle(); }}>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <div className="flex items-start gap-3">
+            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${config.iconBg}`}>
+              <Icon className="h-5 w-5" />
             </div>
-        </div>
-    );
+            <div className="space-y-1">
+              <DialogTitle>{title}</DialogTitle>
+              <DialogDescription className="pt-1 leading-relaxed">{message}</DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
+        <DialogFooter className="mt-2">
+          <Button type="button" variant="outline" onClick={toggle}>
+            {cancelText}
+          </Button>
+          <Button type="button" variant={config.btnVariant} onClick={onConfirm}>
+            {confirmText}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 };
 
 export default ConfirmModal;

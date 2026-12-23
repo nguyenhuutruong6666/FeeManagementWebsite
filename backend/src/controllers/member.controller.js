@@ -24,11 +24,15 @@ export const getMembers = async (req, res) => {
           select: { id: true },
         });
         const allowedUnitIds = units.map(u => u.id);
-        whereClause.unitId = { in: allowedUnitIds };
-        
 
-        if (filter_unit && !allowedUnitIds.includes(parseInt(filter_unit))) {
-             return sendSuccess(res, []);
+        if (filter_unit) {
+          const parsedFilterUnit = parseInt(filter_unit);
+          if (!allowedUnitIds.includes(parsedFilterUnit)) {
+            return sendSuccess(res, []);
+          }
+          whereClause.unitId = parsedFilterUnit;
+        } else {
+          whereClause.unitId = { in: allowedUnitIds };
         }
       } else if (roleName === 'BCH Chi đoàn') {
         whereClause.unitId = unitId;

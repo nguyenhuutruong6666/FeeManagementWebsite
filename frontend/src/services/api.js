@@ -10,8 +10,6 @@ const api = axios.create({
 
 api.interceptors.request.use(
   (config) => {
-
-
     const authStorage = localStorage.getItem('auth-storage');
     if (authStorage) {
       try {
@@ -19,7 +17,7 @@ api.interceptors.request.use(
         if (state && state.token) {
           config.headers.Authorization = `Bearer ${state.token}`;
         }
-      } catch (e) {
+      } catch {
         console.error('Error parsing token from storage');
       }
     }
@@ -31,9 +29,12 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response.data,
   (error) => {
-
     if (error.response && error.response.status === 401) {
-
+      const currentPath = window.location.pathname;
+      if (!currentPath.startsWith('/login') && !currentPath.startsWith('/forgot-password')) {
+        localStorage.removeItem('auth-storage');
+        window.location.href = '/login';
+      }
     }
     return Promise.reject(error.response?.data || { message: 'Lỗi kết nối máy chủ' });
   }

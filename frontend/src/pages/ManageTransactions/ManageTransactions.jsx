@@ -1,206 +1,322 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { Search, RotateCcw, Check, X } from 'lucide-react';
 import useAuthStore from '../../store/authStore';
-import { formatDate } from '../../utils/formatters';
-import './ManageTransactions.scss';
+import { formatDate, formatCurrency } from '../../utils/formatters';
 import { useToast } from '../../components/Common/ToastNotification';
 import Pagination from '../../components/Common/Pagination';
 import api from '../../services/api';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { PageHeader } from '@/components/ui/page-header';
 
 const ManageTransactions = () => {
-    const { user } = useAuthStore();
-    const [transactions, setTransactions] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [search, setSearch] = useState('');
-    const [filterStatus, setFilterStatus] = useState('');
-    
-    const [currentPage, setCurrentPage] = useState(1);
-    const pageSize = 10;
-    
-    const { toast } = useToast();
+  const { user } = useAuthStore();
+  const [transactions, setTransactions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
 
-    useEffect(() => {
-        fetchTransactions();
-    }, []);
+  const { toast } = useToast();
+  const canConfirm =
+    user?.isAdmin === 1 || ['BCH Trường', 'BCH Khoa', 'BCH Chi đoàn'].includes(user?.roleName);
 
-    const fetchTransactions = async () => {
-        try {
-            setLoading(true);
-            const params = {};
-            if (filterStatus) params.status = filterStatus;
-            if (search.trim()) params.search = search.trim();
+  const fetchTransactions = useCallback(
+    async (overrideParams) => {
+      try {
+        setLoading(true);
+        const s = overrideParams?.search !== undefined ? overrideParams.search : search;
+        const st = overrideParams?.status !== undefined ? overrideParams.status : filterStatus;
+        const params = {};
+        if (st) params.status = st;
+        if (s.trim()) params.search = s.trim();
 
-            const res = await api.get('/fee-payments', { params });
-            if (res.success) {
-                setTransactions(res.data);
-                setCurrentPage(1);
-            }
-        } catch (err) {
-            toast.error(err.message || 'Không thể tải danh sách giao dịch.');
-        } finally {
-            setLoading(false);
+        const res = await api.get('/fee-payments', { params });
+        if (res.success) {
+          setTransactions(res.data);
+          setCurrentPage(1);
         }
-    };
+      } catch (err) {
+        toast.error(err.message || 'Không thể tải danh sách giao dịch.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [search, filterStatus, toast]
+  );
 
-    const isAdmin = user?.isAdmin === 1;
+  useEffect(() => {
+    fetchTransactions();
+  }, []);
 
-    const handleUpdateStatus = async (e, paymentId, newStatus) => {
-        e.preventDefault();
-        try {
-            // Nếu là xác nhận tiền mặt
-            if (newStatus === 'Success') {
-                const res = await api.post('/fee-payments/confirm-cash', { paymentId });
-                if (res.success) {
-                    toast.success(`Đã xác nhận giao dịch #${paymentId} thành công!`);
-                    fetchTransactions();
-                }
-            } else {
-                toast.info('Tính năng cập nhật trạng thái khác đang phát triển.');
-            }
-        } catch (err) {
-            toast.error(err.message || 'Cập nhật thất bại.');
-        }
-    };
-
-    const handleSearch = (e) => {
-        e.preventDefault();
+  const handleConfirm = async (paymentId) => {
+    try {
+      const res = await api.post('/fee-payments/confirm-cash', { paymentId });
+      if (res.success) {
+        toast.success(`Đã xác nhận giao dịch #${paymentId} thành công!`);
         fetchTransactions();
+      }
+    } catch (err) {
+      toast.error(err.message || 'Xác nhận thất bại.');
+    }
+  };
+
+  const handleReject = async (paymentId) => {
+    try {
+      const res = await api.post('/fee-payments/reject-cash', { paymentId });
+      if (res.success) {
+        toast.success(`Đã từ chối giao dịch #${paymentId}.`);
+        fetchTransactions();
+      }
+    } catch (err) {
+      toast.error(err.message || 'Từ chối thất bại.');
+    }
+  };
+
+  const getStatusBadge = (status) => {
+    const map = {
+      Success: { label: 'Thành công', variant: 'success' },
+      Pending: { label: 'Chờ xác nhận', variant: 'warning' },
+      Failed: { label: 'Thất bại', variant: 'destructive' },
+      VNPAY_Pending: { label: 'Chờ VNPay', variant: 'info' },
+      Canceled: { label: 'Đã hủy', variant: 'secondary' },
     };
+    const cfg = map[status] || { label: status, variant: 'outline' };
+    return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
+  };
 
-    const currentTransactions = transactions.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const currentTransactions = transactions.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
-    const getStatusLabel = (status) => {
-        const map = {
-            'Success': 'Thành công',
-            'Pending': 'Chờ xử lý',
-            'Failed': 'Thất bại',
-            'VNPAY_Pending': 'Chờ VNPAY',
-            'Canceled': 'Đã hủy',
-        };
-        return map[status] || status;
-    };
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Quản lý Giao dịch"
+        description={`Theo dõi và đối soát toàn bộ giao dịch nộp đoàn phí (${transactions.length} giao dịch)`}
+      />
 
-    const getStatusClass = (status) => {
-        const map = {
-            'Success': 'status-success',
-            'Pending': 'status-pending',
-            'Failed': 'status-failed',
-            'VNPAY_Pending': 'status-vnpay',
-            'Canceled': 'status-canceled',
-        };
-        return map[status] || '';
-    };
-
-    return (
-        <div className="container">
-            <div className="page-header">
-                <h2>Quản lý Giao dịch</h2>
-                <p>Theo dõi và duyệt các hóa đơn thanh toán trực tuyến toàn hệ thống</p>
+      <Card>
+        <div className="p-4 border-b border-border">
+          <form
+            className="flex flex-col sm:flex-row gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              fetchTransactions();
+            }}
+          >
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                className="pl-9"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm mã giao dịch hoặc tên người nộp..."
+              />
             </div>
-            
-            <div className="data-table-card">
-                <div className="search-toolbar">
-                    <form className="search-form" onSubmit={handleSearch}>
-                        <input
-                            type="text"
-                            className="search-input"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Nhập mã giao dịch hoặc tên người nộp..."
-                        />
-                        <select
-                            className="status-filter"
-                            value={filterStatus}
-                            onChange={(e) => setFilterStatus(e.target.value)}
-                            style={{padding: '8px 12px', borderRadius: '8px', border: '1px solid #e2e8f0'}}
-                        >
-                            <option value="">Tất cả trạng thái</option>
-                            <option value="Pending">Chờ xử lý</option>
-                            <option value="Success">Thành công</option>
-                            <option value="VNPAY_Pending">Chờ VNPAY</option>
-                            <option value="Failed">Thất bại</option>
-                            <option value="Canceled">Đã hủy</option>
-                        </select>
-                        <button type="submit" className="btn-search">Tìm kiếm</button>
-                        {(search || filterStatus) && (
-                            <button
-                                type="button"
-                                className="btn-reset"
-                                onClick={() => { setSearch(''); setFilterStatus(''); setTimeout(fetchTransactions, 50); }}
-                            >
-                                Đặt lại
-                            </button>
-                        )}
-                    </form>
-                </div>
 
-                <div className="table-wrapper">
-                    <table className="styled-table">
-                        <thead>
-                            <tr>
-                                <th>Mã GD</th>
-                                <th>Người nộp</th>
-                                <th>Đơn vị (Khối)</th>
-                                <th>Kỳ phí</th>
-                                <th>Số tiền</th>
-                                <th>Hình thức</th>
-                                <th>Ngày nộp</th>
-                                <th>Trạng thái</th>
-                                {isAdmin && <th>Thao tác</th>}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {loading ? (
-                                <tr><td colSpan={isAdmin ? "9" : "8"} style={{textAlign: 'center', padding: '30px'}}>Đang tải dữ liệu...</td></tr>
-                            ) : currentTransactions.length > 0 ? currentTransactions.map(t => (
-                                <tr key={t.id}>
-                                    <td style={{fontWeight: '600', color: '#0ea5e9'}}>{t.transactionCode || `#${t.id}`}</td>
-                                    <td>{t.payer?.fullName || '---'}</td>
-                                    <td>
-                                        {t.payer?.unitBrand
-                                            ? `${t.payer.unitBrand.unit?.title} (${t.payer.unitBrand.brand?.title})`
-                                            : '---'}
-                                    </td>
-                                    <td>{t.obligation?.policy?.policyName || t.obligation?.policy?.cycle || '---'}</td>
-                                    <td style={{fontWeight: '600', color: '#10b981'}}>
-                                        {new Intl.NumberFormat('vi-VN').format(t.amount)} đ
-                                    </td>
-                                    <td>{t.paymentMethod || '---'}</td>
-                                    <td>{t.paymentDate ? formatDate(t.paymentDate) : '---'}</td>
-                                    <td>
-                                        <span className={`status-badge ${getStatusClass(t.status)}`}>
-                                            {getStatusLabel(t.status)}
-                                        </span>
-                                    </td>
-                                    {isAdmin && (
-                                        <td>
-                                            {t.status === 'Pending' ? (
-                                                <form className="inline-form" onSubmit={(e) => handleUpdateStatus(e, t.id, 'Success')}>
-                                                    <button type="submit" className="btn-update">Xác nhận</button>
-                                                </form>
-                                            ) : (
-                                                <span style={{color: '#94a3b8', fontSize: '0.85rem'}}>—</span>
-                                            )}
-                                        </td>
-                                    )}
-                                </tr>
-                            )) : (
-                                <tr><td colSpan={isAdmin ? "9" : "8"} style={{textAlign: 'center', padding: '30px'}}>Không có giao dịch nào</td></tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-
-                {!loading && transactions.length > 0 && (
-                    <Pagination 
-                        currentPage={currentPage}
-                        totalItems={transactions.length}
-                        pageSize={pageSize}
-                        onPageChange={(page) => setCurrentPage(page)}
-                    />
-                )}
+            <div className="w-full sm:w-48">
+              <Select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+                <option value="">Tất cả trạng thái</option>
+                <option value="Pending">Chờ xác nhận</option>
+                <option value="Success">Thành công</option>
+                <option value="VNPAY_Pending">Chờ VNPay</option>
+                <option value="Failed">Thất bại</option>
+                <option value="Canceled">Đã hủy</option>
+              </Select>
             </div>
+
+            <div className="flex gap-2">
+              <Button type="submit">Tìm kiếm</Button>
+              {(search || filterStatus) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setSearch('');
+                    setFilterStatus('');
+                    fetchTransactions({ search: '', status: '' });
+                  }}
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Đặt lại
+                </Button>
+              )}
+            </div>
+          </form>
         </div>
-    );
+
+        <CardContent className="p-0">
+          {/* Mobile Card List */}
+          <div className="divide-y divide-border md:hidden">
+            {loading ? (
+              <div className="py-10 text-center text-sm text-muted-foreground">Đang tải dữ liệu...</div>
+            ) : currentTransactions.length > 0 ? (
+              currentTransactions.map((t) => (
+                <div key={t.id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="font-mono text-xs font-semibold text-primary">
+                        {t.transactionCode || `#${t.id}`}
+                      </span>
+                      <div className="font-semibold text-sm text-foreground truncate">
+                        {t.payer?.fullName || '---'}
+                      </div>
+                    </div>
+                    {getStatusBadge(t.status)}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-xs bg-muted/40 rounded-lg p-2.5">
+                    <div>
+                      <span className="block text-[11px] text-muted-foreground">Số tiền</span>
+                      <span className="font-semibold text-emerald-600">{formatCurrency(t.amount)}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] text-muted-foreground">Hình thức</span>
+                      <span className="font-medium">{t.paymentMethod || '---'}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] text-muted-foreground">Kỳ phí</span>
+                      <span className="font-medium truncate block">
+                        {t.obligation?.policy?.policyName || t.obligation?.periodLabel || '---'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] text-muted-foreground">Ngày nộp</span>
+                      <span className="font-medium">{t.paymentDate ? formatDate(t.paymentDate) : '---'}</span>
+                    </div>
+                    <div className="col-span-2">
+                      <span className="block text-[11px] text-muted-foreground">Đơn vị</span>
+                      <span className="font-medium">
+                        {t.payer?.unitBrand
+                          ? `${t.payer.unitBrand.unit?.title} (${t.payer.unitBrand.brand?.title})`
+                          : '---'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {canConfirm && t.status === 'Pending' && t.paymentMethod === 'Cash' && (
+                    <div className="flex gap-2">
+                      <Button variant="success" size="sm" className="flex-1" onClick={() => handleConfirm(t.id)}>
+                        <Check className="h-3.5 w-3.5" />
+                        Duyệt
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 text-destructive hover:text-destructive hover:bg-red-50"
+                        onClick={() => handleReject(t.id)}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        Từ chối
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ))
+            ) : (
+              <div className="py-10 text-center text-sm text-muted-foreground">Không có giao dịch nào.</div>
+            )}
+          </div>
+
+          {/* Desktop & Tablet Table */}
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Mã GD</TableHead>
+                  <TableHead>Người nộp</TableHead>
+                  <TableHead>Đơn vị</TableHead>
+                  <TableHead>Kỳ phí</TableHead>
+                  <TableHead>Số tiền</TableHead>
+                  <TableHead>Hình thức</TableHead>
+                  <TableHead>Ngày nộp</TableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  {canConfirm && <TableHead className="text-right">Thao tác</TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={canConfirm ? 9 : 8} className="text-center py-10 text-muted-foreground">
+                      Đang tải dữ liệu...
+                    </TableCell>
+                  </TableRow>
+                ) : currentTransactions.length > 0 ? (
+                  currentTransactions.map((t) => (
+                    <TableRow key={t.id}>
+                      <TableCell className="whitespace-nowrap">
+                        <span className="font-mono text-xs font-semibold text-primary">
+                          {t.transactionCode || `#${t.id}`}
+                        </span>
+                      </TableCell>
+                      <TableCell className="font-medium whitespace-nowrap">{t.payer?.fullName || '---'}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {t.payer?.unitBrand
+                          ? `${t.payer.unitBrand.unit?.title} (${t.payer.unitBrand.brand?.title})`
+                          : '---'}
+                      </TableCell>
+                      <TableCell>{t.obligation?.policy?.policyName || t.obligation?.periodLabel || '---'}</TableCell>
+                      <TableCell className="font-semibold text-emerald-600 whitespace-nowrap">
+                        {formatCurrency(t.amount)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge variant="outline">{t.paymentMethod || '---'}</Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {t.paymentDate ? formatDate(t.paymentDate) : '---'}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{getStatusBadge(t.status)}</TableCell>
+                      {canConfirm && (
+                        <TableCell className="text-right whitespace-nowrap">
+                          {t.status === 'Pending' && t.paymentMethod === 'Cash' ? (
+                            <div className="inline-flex items-center gap-1">
+                              <Button variant="success" size="sm" onClick={() => handleConfirm(t.id)}>
+                                <Check className="h-3.5 w-3.5" />
+                                Duyệt
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="text-destructive hover:text-destructive hover:bg-red-50"
+                                onClick={() => handleReject(t.id)}
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={canConfirm ? 9 : 8} className="text-center py-10 text-muted-foreground">
+                      Không có giao dịch nào.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {!loading && transactions.length > 0 && (
+            <Pagination
+              currentPage={currentPage}
+              totalItems={transactions.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+            />
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
 };
 
 export default ManageTransactions;

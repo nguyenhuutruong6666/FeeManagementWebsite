@@ -1,97 +1,137 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, Check, X, Inbox } from 'lucide-react';
 import useAuthStore from '../../store/authStore';
 import api from '../../services/api';
-import '../GenerateFeeObligation/GenerateFeeObligation.scss';
 import { useToast } from '../../components/Common/ToastNotification';
+import { formatCurrency } from '../../utils/formatters';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { PageHeader } from '@/components/ui/page-header';
 
 const ApproveFeePeriod = () => {
-    const navigate = useNavigate();
-    const { toast } = useToast();
-    const { user } = useAuthStore();
-    const [distributions, setDistributions] = useState([]);
+  const { toast } = useToast();
+  const { user } = useAuthStore();
+  const [distributions, setDistributions] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-    const fetchPending = async () => {
-        try {
-            const res = await api.get('/fee-distributions');
-            if (res.success) {
-                // Filter to get only distributions sent to THIS user's unit
-                const pending = res.data.filter(d => 
-                    d.transferUnitId === user?.unitId && 
-                    (d.status === 'pending' || d.status === 'transferred')
-                );
-                setDistributions(pending);
-            }
-        } catch (err) {
-            toast.error('Lỗi khi tải danh sách chờ duyệt');
+  const fetchPending = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await api.get('/fee-distributions');
+      if (res.success) {
+        const pending = res.data.filter((d) => {
+          const isPendingStatus = d.status === 'pending' || d.status === 'transferred';
+          if (user?.isAdmin === 1) return isPendingStatus;
+          return d.transferUnitId === user?.unitId && isPendingStatus;
+        });
+        setDistributions(pending);
+      }
+    } catch {
+      toast.error('Lỗi khi tải danh sách chờ duyệt.');
+    } finally {
+      setLoading(false);
+    }
+  }, [user, toast]);
+
+  useEffect(() => {
+    fetchPending();
+  }, [fetchPending]);
+
+  const handleAction = async (id, type) => {
+    try {
+      const res = await api.put(`/fee-distributions/${id}/${type}`);
+      if (res.success) {
+        toast.success(
+          type === 'approve'
+            ? 'Đã duyệt báo cáo nộp phí và cộng vào sổ quỹ!'
+            : 'Đã từ chối báo cáo nộp phí.'
+        );
+        fetchPending();
+      }
+    } catch (err) {
+      toast.error(err.message || 'Có lỗi xảy ra.');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Phê duyệt Khoản thu cấp dưới"
+        description="Xem xét và xác nhận các báo cáo phân bổ đoàn phí được gửi lên từ đơn vị trực thuộc"
+        actions={
+          <Button variant="outline" asChild>
+            <Link to="/feecashbooksummary">
+              <ArrowLeft className="h-4 w-4" />
+              Quay về Sổ quỹ
+            </Link>
+          </Button>
         }
-    };
+      />
 
-    useEffect(() => {
-        if (user?.unitId) {
-            fetchPending();
-        }
-    }, [user]);
-
-    const handleAction = async (id, type) => {
-        try {
-            const res = await api.put(`/fee-distributions/${id}/${type}`);
-            if (res.success) {
-                if (type === 'approve') {
-                    toast.success('Đã duyệt báo cáo nộp phí thành công và cộng vào sổ quỹ!');
-                } else {
-                    toast.success('Đã từ chối báo cáo nộp phí!');
-                }
-                fetchPending();
-            }
-        } catch (err) {
-            toast.error(err.message || 'Có lỗi xảy ra');
-        }
-    };
-
-    return (
-        <div className="container">
-            <div className="page-header">
-                <h2>Phê duyệt Khoản thu cấp dưới</h2>
-                <p>Xem xét và chấp nhận các báo cáo thu, phân bổ Đoàn phí từ các đơn vị trực thuộc.</p>
-            </div>
-            
-            <div className="policy-form-wrapper" style={{maxWidth: '700px'}}>
-                <h3 style={{marginTop: 0, marginBottom: '20px', borderBottom: '1px solid #e2e8f0', paddingBottom: '10px'}}><i className="ri-file-list-3-line"></i> Danh sách chờ duyệt</h3>
-                
-                {distributions.length === 0 ? (
-                    <div style={{textAlign: 'center', padding: '30px', color: '#64748b'}}>Không có khoản thu nào đang chờ duyệt.</div>
-                ) : distributions.map(d => (
-                    <div key={d.id} style={{border: '1px solid #e2e8f0', padding: '20px', borderRadius: '10px', background: '#f8fafc', marginBottom: '20px'}}>
-                        <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: '15px'}}>
-                            <h4 style={{margin: 0, color: '#0f172a'}}>{d.unitBrand?.unit?.title || 'Đơn vị ẩn danh'} - {d.periodLabel}</h4>
-                            <span className="status-badge" style={{background: '#ffedd5', color: '#c2410c'}}>Chờ duyệt</span>
-                        </div>
-                        
-                        <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', fontSize: '0.95rem'}}>
-                            <div>
-                                <p style={{margin: '0 0 5px 0', color: '#64748b'}}>Tổng tiền thu được:</p>
-                                <p style={{margin: 0, fontWeight: '600', color: '#0f172a'}}>{new Intl.NumberFormat('vi-VN').format(d.totalAmount)} đ</p>
-                            </div>
-                            <div>
-                                <p style={{margin: '0 0 5px 0', color: '#64748b'}}>Số tiền trích nộp lên:</p>
-                                <p style={{margin: 0, fontWeight: '600', color: '#0284c7', fontSize: '1.1rem'}}>{new Intl.NumberFormat('vi-VN').format(d.transferAmount)} đ</p>
-                            </div>
-                        </div>
-                        
-                        <div style={{marginTop: '20px', display: 'flex', gap: '10px', paddingTop: '15px', borderTop: '1px dashed #cbd5e1'}}>
-                            <button style={{padding: '8px 16px', background: '#10b981', color: 'white', border: 'none', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px'}} onClick={() => handleAction(d.id, 'approve')}><i className="ri-check-line"></i> Duyệt ngay</button>
-                            <button style={{padding: '8px 16px', background: '#ef4444', color: 'white', border: 'none', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px'}} onClick={() => handleAction(d.id, 'reject')}><i className="ri-close-line"></i> Từ chối</button>
-                        </div>
-                    </div>
-                ))}
-                
-                <div className="form-actions-modern">
-                    <Link to="/feecashbooksummary" className="btn-back-modern">Quay về Sổ quỹ</Link>
+      {loading ? (
+        <Card>
+          <CardContent className="py-12 text-center text-sm text-muted-foreground">
+            Đang tải danh sách chờ duyệt...
+          </CardContent>
+        </Card>
+      ) : distributions.length === 0 ? (
+        <Card>
+          <CardContent className="py-16 flex flex-col items-center text-center space-y-2">
+            <Inbox className="h-10 w-10 text-muted-foreground/60" />
+            <h3 className="text-base font-semibold">Không có khoản thu chờ duyệt</h3>
+            <p className="text-sm text-muted-foreground">
+              Tất cả các báo cáo chuyển nộp từ cấp dưới đã được xử lý.
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {distributions.map((d) => (
+            <Card key={d.id}>
+              <CardHeader className="pb-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <CardTitle>{d.unitBrand?.unit?.title || 'Đơn vị ẩn danh'}</CardTitle>
+                    <CardDescription>Kỳ thu: {d.periodLabel}</CardDescription>
+                  </div>
+                  <Badge variant="warning">Chờ duyệt</Badge>
                 </div>
-            </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-2 gap-3 rounded-lg bg-muted/40 border border-border p-3 text-sm">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Tổng thu đơn vị</p>
+                    <p className="font-semibold text-foreground">{formatCurrency(d.totalAmount)}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Trích nộp cấp trên</p>
+                    <p className="font-bold text-primary text-base">{formatCurrency(d.transferAmount)}</p>
+                  </div>
+                </div>
+
+                <div className="flex gap-2">
+                  <Button variant="success" className="flex-1" onClick={() => handleAction(d.id, 'approve')}>
+                    <Check className="h-4 w-4" />
+                    Duyệt & Ghi quỹ
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="flex-1 text-destructive hover:text-destructive hover:bg-red-50"
+                    onClick={() => handleAction(d.id, 'reject')}
+                  >
+                    <X className="h-4 w-4" />
+                    Từ chối
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
-    );
+      )}
+    </div>
+  );
 };
 
 export default ApproveFeePeriod;

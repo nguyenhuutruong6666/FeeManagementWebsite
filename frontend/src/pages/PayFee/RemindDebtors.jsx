@@ -1,107 +1,183 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowLeft, Mail, Send } from 'lucide-react';
 import api from '../../services/api';
-import { formatDate } from '../../utils/formatters';
+import { formatDate, formatCurrency } from '../../utils/formatters';
 import { useToast } from '../../components/Common/ToastNotification';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { PageHeader } from '@/components/ui/page-header';
 
 const RemindDebtors = () => {
-    const { toast } = useToast();
-    const [obligations, setObligations] = useState([]);
-    const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
+  const [obligations, setObligations] = useState([]);
+  const [loadingList, setLoadingList] = useState(true);
+  const [sending, setSending] = useState(false);
 
-    const fetchUnpaid = async () => {
-        try {
-            const res = await api.get('/fee-obligations/unpaid');
-            if (res.success) {
-                setObligations(res.data);
-            }
-        } catch (err) {
-            toast.error('Lỗi khi tải danh sách nợ phí');
+  const fetchUnpaid = useCallback(async () => {
+    try {
+      setLoadingList(true);
+      const res = await api.get('/fee-obligations/unpaid');
+      if (res.success) setObligations(res.data);
+    } catch {
+      toast.error('Lỗi khi tải danh sách nợ phí.');
+    } finally {
+      setLoadingList(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    fetchUnpaid();
+  }, [fetchUnpaid]);
+
+  const handleRemind = async (ids) => {
+    if (!ids || ids.length === 0) return;
+    setSending(true);
+    try {
+      const res = await api.post('/fee-obligations/remind', { obligationIds: ids });
+      if (res.success) {
+        toast.success(res.message || 'Đã gửi email nhắc nhở thành công!');
+      }
+    } catch (err) {
+      toast.error(err.message || 'Lỗi khi gửi email nhắc nợ.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Nhắc nợ Đoàn viên chưa nộp"
+        description={`Danh sách các cá nhân chưa hoàn thành nghĩa vụ đoàn phí (${obligations.length} khoản nợ)`}
+        actions={
+          <>
+            <Button
+              variant="warning"
+              onClick={() => handleRemind(obligations.map((o) => o.id))}
+              disabled={sending || obligations.length === 0}
+            >
+              <Mail className="h-4 w-4" />
+              {sending ? 'Đang gửi email...' : 'Nhắc tất cả'}
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/payfee">
+                <ArrowLeft className="h-4 w-4" />
+                Quay về
+              </Link>
+            </Button>
+          </>
         }
-    };
+      />
 
-    useEffect(() => {
-        fetchUnpaid();
-    }, []);
+      <Card>
+        <CardContent className="p-0">
+          {/* Mobile Card List */}
+          <div className="divide-y divide-border md:hidden">
+            {loadingList ? (
+              <div className="py-10 text-center text-sm text-muted-foreground">Đang tải dữ liệu...</div>
+            ) : obligations.length === 0 ? (
+              <div className="py-10 text-center text-sm text-muted-foreground">
+                Không có đoàn viên nào đang nợ phí.
+              </div>
+            ) : (
+              obligations.map((obl) => (
+                <div key={obl.id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm text-foreground truncate">{obl.user?.fullName}</div>
+                      <div className="text-xs text-muted-foreground truncate">{obl.user?.email}</div>
+                    </div>
+                    <Badge variant="outline" className="shrink-0">
+                      {obl.periodLabel}
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs bg-muted/40 rounded-lg p-2.5">
+                    <div>
+                      <span className="block text-[11px] text-muted-foreground">Số tiền nợ</span>
+                      <span className="font-semibold text-destructive">{formatCurrency(obl.amount)}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] text-muted-foreground">Hạn nộp</span>
+                      <span className="font-medium text-amber-700">{formatDate(obl.dueDate)}</span>
+                    </div>
+                    <div className="col-span-2">
+                      <span className="block text-[11px] text-muted-foreground">Đơn vị</span>
+                      <span className="font-medium">{obl.user?.unitBrand?.unit?.title || '---'}</span>
+                    </div>
+                  </div>
+                  <Button size="sm" className="w-full" onClick={() => handleRemind([obl.id])} disabled={sending}>
+                    <Send className="h-3.5 w-3.5" />
+                    Gửi email nhắc nợ
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
 
-    const handleRemind = async (ids) => {
-        if (!ids || ids.length === 0) return;
-        setLoading(true);
-        try {
-            const res = await api.post('/fee-obligations/remind', { obligationIds: ids });
-            if (res.success) {
-                toast.success(res.message || 'Đã gửi email nhắc nhở thành công!');
-            }
-        } catch (err) {
-            toast.error(err.message || 'Lỗi khi gửi nhắc nợ');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    return (
-        <div className="container">
-            <div className="page-header">
-                <h2>Nhắc nợ Đoàn viên chưa nộp</h2>
-                <p>Kiểm soát danh sách các cá nhân chưa hoàn thành nghĩa vụ phí để gửi thông báo đôn đốc kịp thời.</p>
-            </div>
-            
-            <div className="data-table-card">
-                <div style={{marginBottom: '20px', display: 'flex', justifyContent: 'space-between'}}>
-                    <button 
-                        className="btn-modern-outline" 
-                        style={{width: 'auto', borderColor: '#eab308', color: '#ca8a04'}} 
-                        onClick={() => handleRemind(obligations.map(o => o.id))}
-                        disabled={loading || obligations.length === 0}
-                    >
-                        <i className="ri-mail-send-line"></i> {loading ? 'Đang gửi...' : 'Gửi thông báo tự động tới Tất cả'}
-                    </button>
-                </div>
-                
-                <div className="table-wrapper">
-                    <table className="styled-table">
-                        <thead>
-                            <tr>
-                                <th>Họ tên</th>
-                                <th>Kỳ phí nợ</th>
-                                <th>Số tiền</th>
-                                <th>Hạn nộp</th>
-                                <th>Thao tác</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {obligations.length === 0 ? (
-                                <tr>
-                                    <td colSpan="5" style={{textAlign: 'center', padding: '30px'}}>Không có đoàn viên nào nợ phí</td>
-                                </tr>
-                            ) : obligations.map(obl => (
-                                <tr key={obl.id}>
-                                    <td style={{fontWeight: '600', color: '#0f172a'}}>{obl.user?.fullName}</td>
-                                    <td>{obl.periodLabel}</td>
-                                    <td style={{fontWeight: '600', color: '#ef4444'}}>{new Intl.NumberFormat('vi-VN').format(obl.amount)} đ</td>
-                                    <td style={{fontWeight: '600', color: '#eab308'}}>{formatDate(obl.dueDate)}</td>
-                                    <td>
-                                        <button 
-                                            className="btn-modern-primary" 
-                                            style={{padding: '6px 12px'}} 
-                                            onClick={() => handleRemind([obl.id])}
-                                            disabled={loading}
-                                        >
-                                            <i className="ri-send-plane-line"></i> Nhắc riêng
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-                
-                <div style={{marginTop: '20px', display: 'flex', justifyContent: 'flex-end'}}>
-                     <Link to="/payfee" className="btn-modern-outline" style={{width: 'auto'}}><i className="ri-arrow-left-line"></i> Quay về</Link>
-                </div>
-            </div>
-        </div>
-    );
+          {/* Desktop & Tablet Table */}
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Đoàn viên</TableHead>
+                  <TableHead>Đơn vị</TableHead>
+                  <TableHead>Kỳ phí nợ</TableHead>
+                  <TableHead>Số tiền</TableHead>
+                  <TableHead>Hạn nộp</TableHead>
+                  <TableHead className="text-right">Thao tác</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loadingList ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
+                      Đang tải dữ liệu...
+                    </TableCell>
+                  </TableRow>
+                ) : obligations.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
+                      Không có đoàn viên nào đang nợ phí.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  obligations.map((obl) => (
+                    <TableRow key={obl.id}>
+                      <TableCell>
+                        <div className="font-medium text-foreground">{obl.user?.fullName}</div>
+                        <div className="text-xs text-muted-foreground">{obl.user?.email}</div>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {obl.user?.unitBrand?.unit?.title || '---'}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge variant="outline">{obl.periodLabel}</Badge>
+                      </TableCell>
+                      <TableCell className="font-semibold text-destructive whitespace-nowrap">
+                        {formatCurrency(obl.amount)}
+                      </TableCell>
+                      <TableCell className="text-amber-700 font-medium whitespace-nowrap">
+                        {formatDate(obl.dueDate)}
+                      </TableCell>
+                      <TableCell className="text-right whitespace-nowrap">
+                        <Button size="sm" onClick={() => handleRemind([obl.id])} disabled={sending}>
+                          <Send className="h-3.5 w-3.5" />
+                          Nhắc riêng
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
 };
 
 export default RemindDebtors;
