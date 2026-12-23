@@ -114,12 +114,12 @@ const Users = () => {
             {loading ? (
               <div className="py-10 text-center text-sm text-muted-foreground">Đang tải dữ liệu...</div>
             ) : currentUsers.length > 0 ? (
-              currentUsers.map((row) => (
+              currentUsers.map((row, idx) => (
                 <div key={row.userId} className="p-4 space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <Badge variant="outline">#{row.userId}</Badge>
+                        <Badge variant="outline">#{(currentPage - 1) * pageSize + idx + 1}</Badge>
                         <span className="font-semibold text-sm text-foreground truncate">{row.fullName}</span>
                       </div>
                       <p className="text-xs text-muted-foreground mt-1 truncate">
@@ -184,7 +184,6 @@ const Users = () => {
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-12 text-center">STT</TableHead>
-                  <TableHead className="w-16">ID</TableHead>
                   <TableHead>Thông tin tài khoản</TableHead>
                   <TableHead>Giới tính</TableHead>
                   <TableHead>Ngày sinh / Vào Đoàn</TableHead>
@@ -195,7 +194,7 @@ const Users = () => {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
                       Đang tải dữ liệu...
                     </TableCell>
                   </TableRow>
@@ -204,9 +203,6 @@ const Users = () => {
                     <TableRow key={row.userId}>
                       <TableCell className="text-center text-muted-foreground font-medium">
                         {(currentPage - 1) * pageSize + idx + 1}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline">#{row.userId}</Badge>
                       </TableCell>
                       <TableCell>
                         <div className="font-medium text-foreground">{row.fullName}</div>
@@ -263,7 +259,7 @@ const Users = () => {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
                       Không tìm thấy người dùng nào phù hợp.
                     </TableCell>
                   </TableRow>
