@@ -15,7 +15,7 @@ const Header = ({ onOpenSidebar }) => {
     .toUpperCase();
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-background/95 px-4 sm:px-6 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+    <header className="fixed top-0 right-0 left-0 lg:left-64 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-background/95 px-4 sm:px-6 backdrop-blur supports-[backdrop-filter]:bg-background/80">
       <div className="flex items-center gap-3 min-w-0">
         <Button
           variant="ghost"
