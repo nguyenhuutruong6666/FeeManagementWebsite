@@ -1,25 +1,13 @@
 import api from './api';
 
 export const authService = {
-  login: async (credentials) => {
-    return await api.post('/auth/login', credentials);
-  },
-  getMe: async () => {
-    return await api.get('/auth/me');
-  },
-  changePassword: async (data) => {
-    return await api.post('/auth/change-password', data);
-  },
-  forgotPassword: async (email) => {
-    return await api.post('/auth/forgot-password', { email });
-  },
-  sendOtp: async (email) => {
-    return await api.post('/auth/send-otp', { email });
-  },
-  checkOtp: async (email, otp) => {
-    return await api.post('/auth/check-otp', { email, otp });
-  },
-  verifyOtpAndReset: async (data) => {
-    return await api.post('/auth/verify-otp-reset', data);
-  },
+  login: async (credentials) => api.post('/auth/login', credentials),
+  refresh: async () => api.post('/auth/refresh'),
+  logout: async () => api.post('/auth/logout'),
+  getMe: async () => api.get('/auth/me'),
+  changePassword: async (data) => api.post('/auth/change-password', data),
+  forgotPassword: async (email) => api.post('/auth/forgot-password', { email }),
+  sendOtp: async (email) => api.post('/auth/send-otp', { email }),
+  checkOtp: async (email, otp) => api.post('/auth/check-otp', { email, otp }),
+  verifyOtpAndReset: async (data) => api.post('/auth/verify-otp-reset', data),
 };

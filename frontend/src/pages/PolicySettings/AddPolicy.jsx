@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PageHeader } from '@/components/ui/page-header';
 
 const AddPolicy = () => {
@@ -71,7 +71,7 @@ const AddPolicy = () => {
         }
       />
 
-      <Card className="max-w-2xl mx-auto">
+      <Card>
         <CardHeader>
           <CardTitle>Thông tin chính sách</CardTitle>
           <CardDescription>Chính sách mới sẽ được lưu ở trạng thái Bản nháp trước khi kích hoạt</CardDescription>
@@ -92,13 +92,17 @@ const AddPolicy = () => {
               <div className="space-y-2">
                 <Label>Chu kỳ nộp <span className="text-destructive">*</span></Label>
                 <Select
-                  required
                   value={formData.cycle}
-                  onChange={(e) => setFormData({ ...formData, cycle: e.target.value })}
+                  onValueChange={(val) => setFormData({ ...formData, cycle: val })}
                 >
-                  <option value="Tháng">Hàng tháng</option>
-                  <option value="Học kỳ">Theo học kỳ</option>
-                  <option value="Năm">Hàng năm</option>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Chọn chu kỳ" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Tháng">Hàng tháng</SelectItem>
+                    <SelectItem value="Học kỳ">Theo học kỳ</SelectItem>
+                    <SelectItem value="Năm">Hàng năm</SelectItem>
+                  </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">

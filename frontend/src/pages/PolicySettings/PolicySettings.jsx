@@ -181,6 +181,7 @@ const PolicySettings = () => {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-12 text-center">STT</TableHead>
                   <TableHead className="w-20">Mã CS</TableHead>
                   <TableHead>Tên chính sách</TableHead>
                   <TableHead>Chu kỳ</TableHead>
@@ -193,15 +194,18 @@ const PolicySettings = () => {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center py-10 text-muted-foreground">
                       Đang tải dữ liệu...
                     </TableCell>
                   </TableRow>
                 ) : policies.length > 0 ? (
-                  policies.map((p) => {
+                  policies.map((p, idx) => {
                     const isActive = p.status?.toLowerCase() === 'active';
                     return (
                       <TableRow key={p.id}>
+                        <TableCell className="text-center text-muted-foreground font-medium">
+                          {idx + 1}
+                        </TableCell>
                         <TableCell>
                           <Badge variant="outline">#{p.id}</Badge>
                         </TableCell>
@@ -264,7 +268,7 @@ const PolicySettings = () => {
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center py-10 text-muted-foreground">
                       Chưa có chính sách đoàn phí nào.
                     </TableCell>
                   </TableRow>

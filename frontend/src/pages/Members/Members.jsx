@@ -9,7 +9,7 @@ import useAuthStore from '../../store/authStore';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PageHeader } from '@/components/ui/page-header';
@@ -113,24 +113,40 @@ const Members = () => {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 items-end">
             <div className="space-y-1.5">
               <Label>Vai trò hệ thống</Label>
-              <Select value={filterRole} onChange={(e) => setFilterRole(e.target.value)}>
-                <option value="">-- Tất cả vai trò --</option>
-                {availableRoles.map((role) => (
-                  <option key={role} value={role}>
-                    {role}
-                  </option>
-                ))}
+              <Select
+                value={filterRole || '__all__'}
+                onValueChange={(val) => setFilterRole(val === '__all__' ? '' : val)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="-- Tất cả vai trò --" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">-- Tất cả vai trò --</SelectItem>
+                  {availableRoles.map((role) => (
+                    <SelectItem key={role} value={role}>
+                      {role}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
               <Label>Đơn vị trực thuộc</Label>
-              <Select value={filterUnit} onChange={(e) => setFilterUnit(e.target.value)}>
-                <option value="">-- Tất cả đơn vị --</option>
-                {availableUnits.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.unit?.title} ({u.brand?.title})
-                  </option>
-                ))}
+              <Select
+                value={filterUnit || '__all__'}
+                onValueChange={(val) => setFilterUnit(val === '__all__' ? '' : val)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="-- Tất cả đơn vị --" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">-- Tất cả đơn vị --</SelectItem>
+                  {availableUnits.map((u) => (
+                    <SelectItem key={u.id} value={String(u.id)}>
+                      {u.unit?.title} ({u.brand?.title})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
               </Select>
             </div>
             <div className="flex gap-2 sm:col-span-2 lg:col-span-1">
@@ -223,6 +239,7 @@ const Members = () => {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-12 text-center">STT</TableHead>
                   <TableHead>Họ tên & Email</TableHead>
                   <TableHead>CCCD / MSV</TableHead>
                   <TableHead>Giới tính</TableHead>
@@ -236,13 +253,16 @@ const Members = () => {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={9} className="text-center py-10 text-muted-foreground">
                       Đang tải dữ liệu...
                     </TableCell>
                   </TableRow>
                 ) : currentMembers.length > 0 ? (
-                  currentMembers.map((row) => (
+                  currentMembers.map((row, idx) => (
                     <TableRow key={row.userId}>
+                      <TableCell className="text-center text-muted-foreground font-medium">
+                        {(currentPage - 1) * pageSize + idx + 1}
+                      </TableCell>
                       <TableCell>
                         <div className="font-medium text-foreground">{row.fullName}</div>
                         <div className="text-xs text-muted-foreground">{row.email}</div>
@@ -278,7 +298,7 @@ const Members = () => {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={9} className="text-center py-10 text-muted-foreground">
                       Không tìm thấy đoàn viên nào phù hợp.
                     </TableCell>
                   </TableRow>

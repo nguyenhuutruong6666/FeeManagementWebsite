@@ -113,7 +113,7 @@ const ImportUsers = () => {
         }
       />
 
-      <Card className="max-w-3xl mx-auto">
+      <Card>
         <CardHeader>
           <CardTitle>Tải tệp dữ liệu</CardTitle>
           <CardDescription>
@@ -139,6 +139,7 @@ const ImportUsers = () => {
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead className="w-12 text-center">STT</TableHead>
                       <TableHead>Username</TableHead>
                       <TableHead>Họ tên</TableHead>
                       <TableHead>Email</TableHead>
@@ -149,6 +150,7 @@ const ImportUsers = () => {
                   <TableBody>
                     {parsedUsers.slice(0, 5).map((u, idx) => (
                       <TableRow key={idx}>
+                        <TableCell className="text-center text-muted-foreground font-medium">{idx + 1}</TableCell>
                         <TableCell className="font-medium">{u.userName}</TableCell>
                         <TableCell>{u.fullName}</TableCell>
                         <TableCell>{u.email}</TableCell>

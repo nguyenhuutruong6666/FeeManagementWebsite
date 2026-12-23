@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PageHeader } from '@/components/ui/page-header';
 
 const Disbursement = () => {
@@ -92,7 +92,7 @@ const Disbursement = () => {
         }
       />
 
-      <Card className="max-w-xl mx-auto">
+      <Card>
         <CardHeader>
           <CardTitle>Thông tin phiếu chi</CardTitle>
           <CardDescription>Hoạt động sau khi giải ngân sẽ chuyển sang trạng thái Đã giải ngân</CardDescription>
@@ -101,13 +101,27 @@ const Disbursement = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label>Chọn hoạt động đã duyệt <span className="text-destructive">*</span></Label>
-              <Select name="activityId" value={formData.activityId} onChange={handleChange} required>
-                <option value="">-- Chọn danh mục hoạt động --</option>
-                {activities.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.title} ({formatCurrency(a.approvedBudget || a.estimatedBudget)})
-                  </option>
-                ))}
+              <Select
+                value={formData.activityId ? String(formData.activityId) : undefined}
+                onValueChange={(val) => {
+                  const selected = activities.find((a) => String(a.id) === val);
+                  setFormData((prev) => ({
+                    ...prev,
+                    activityId: val,
+                    amount: selected ? String(selected.approvedBudget || selected.estimatedBudget) : '',
+                  }));
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="-- Chọn danh mục hoạt động --" />
+                </SelectTrigger>
+                <SelectContent>
+                  {activities.map((a) => (
+                    <SelectItem key={a.id} value={String(a.id)}>
+                      {a.title} ({formatCurrency(a.approvedBudget || a.estimatedBudget)})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
               </Select>
             </div>
 

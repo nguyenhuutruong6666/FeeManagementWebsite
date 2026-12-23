@@ -60,7 +60,7 @@ const EditUnit = () => {
         }
       />
 
-      <Card className="max-w-lg mx-auto">
+      <Card>
         <CardHeader>
           <CardTitle>Thông tin đơn vị</CardTitle>
           <CardDescription>Thay đổi sẽ được áp dụng ngay cho toàn bộ thành viên thuộc đơn vị</CardDescription>

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -16,6 +17,9 @@ import {
   Receipt,
 } from 'lucide-react';
 import useAuthStore from '../../store/authStore';
+import { authService } from '../../services/authService';
+import { useToast } from '../Common/ToastNotification';
+import ConfirmModal from '../Common/ConfirmModal';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
@@ -23,13 +27,23 @@ const Sidebar = ({ isOpen, onClose }) => {
   const { user, logout } = useAuthStore();
   const location = useLocation();
   const navigate = useNavigate();
+  const { toast } = useToast();
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   const isAdmin = user?.isAdmin === 1;
   const isBCH = ['BCH Trường', 'BCH Khoa', 'BCH Chi đoàn'].includes(user?.roleName);
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
+  const handleConfirmLogout = async () => {
+    setConfirmLogout(false);
+    try {
+      await authService.logout();
+    } catch {
+      // Even if network fails, clear local session
+    } finally {
+      logout();
+      toast.success('Đã đăng xuất khỏi hệ thống.');
+      navigate('/login');
+    }
   };
 
   const navGroups = [
@@ -139,12 +153,23 @@ const Sidebar = ({ isOpen, onClose }) => {
         <Button
           variant="ghost"
           className="w-full justify-start gap-2.5 text-muted-foreground hover:text-destructive hover:bg-red-50"
-          onClick={handleLogout}
+          onClick={() => setConfirmLogout(true)}
         >
           <LogOut className="h-4 w-4" />
           Đăng xuất
         </Button>
       </div>
+
+      <ConfirmModal
+        isOpen={confirmLogout}
+        toggle={() => setConfirmLogout(false)}
+        title="Xác nhận đăng xuất"
+        message="Bạn có chắc chắn muốn đăng xuất khỏi hệ thống quản lý đoàn phí không?"
+        onConfirm={handleConfirmLogout}
+        confirmText="Đăng xuất"
+        cancelText="Ở lại"
+        variant="warning"
+      />
     </aside>
   );
 };

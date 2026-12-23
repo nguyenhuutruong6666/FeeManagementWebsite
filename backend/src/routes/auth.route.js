@@ -1,11 +1,30 @@
 import express from 'express';
-import { login, getMe, changePassword, forgotPassword, sendOtp, checkOtp, verifyOtpAndReset } from '../controllers/auth.controller.js';
+import {
+  login,
+  refresh,
+  logout,
+  getMe,
+  changePassword,
+  forgotPassword,
+  sendOtp,
+  checkOtp,
+  verifyOtpAndReset,
+} from '../controllers/auth.controller.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
-import { loginValidation, changePasswordValidation, forgotPasswordValidation, sendOtpValidation, checkOtpValidation, verifyOtpValidation } from '../validation/auth.validation.js';
+import {
+  loginValidation,
+  changePasswordValidation,
+  forgotPasswordValidation,
+  sendOtpValidation,
+  checkOtpValidation,
+  verifyOtpValidation,
+} from '../validation/auth.validation.js';
 
 const router = express.Router();
 
 router.post('/login', loginValidation, login);
+router.post('/refresh', refresh);
+router.post('/logout', logout);
 router.post('/forgot-password', forgotPasswordValidation, forgotPassword);
 router.post('/send-otp', sendOtpValidation, sendOtp);
 router.post('/check-otp', checkOtpValidation, checkOtp);

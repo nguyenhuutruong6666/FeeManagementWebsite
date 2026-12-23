@@ -149,6 +149,7 @@ const ActivityManagement = () => {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-12 text-center">STT</TableHead>
                   <TableHead>Tên chương trình</TableHead>
                   <TableHead>Đơn vị đề xuất</TableHead>
                   <TableHead>Ngày dự kiến</TableHead>
@@ -159,13 +160,16 @@ const ActivityManagement = () => {
               <TableBody>
                 {activities.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                       Chưa có hoạt động nào được đề xuất.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  activities.slice(0, 10).map((a) => (
+                  activities.slice(0, 10).map((a, idx) => (
                     <TableRow key={a.id}>
+                      <TableCell className="text-center text-muted-foreground font-medium">
+                        {idx + 1}
+                      </TableCell>
                       <TableCell className="font-medium text-foreground">{a.title}</TableCell>
                       <TableCell className="text-muted-foreground">
                         {a.unitBrand?.unit?.title || '---'}

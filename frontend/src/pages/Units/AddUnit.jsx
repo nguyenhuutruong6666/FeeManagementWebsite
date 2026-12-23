@@ -62,7 +62,7 @@ const AddUnit = () => {
         }
       />
 
-      <Card className="max-w-lg mx-auto">
+      <Card>
         <CardHeader>
           <CardTitle>Thông tin {brandName}</CardTitle>
           <CardDescription>Nhập tên hiển thị chính thức của đơn vị</CardDescription>

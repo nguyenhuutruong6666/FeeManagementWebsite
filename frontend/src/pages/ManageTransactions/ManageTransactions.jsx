@@ -8,7 +8,7 @@ import api from '../../services/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PageHeader } from '@/components/ui/page-header';
@@ -119,13 +119,21 @@ const ManageTransactions = () => {
             </div>
 
             <div className="w-full sm:w-48">
-              <Select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
-                <option value="">Tất cả trạng thái</option>
-                <option value="Pending">Chờ xác nhận</option>
-                <option value="Success">Thành công</option>
-                <option value="VNPAY_Pending">Chờ VNPay</option>
-                <option value="Failed">Thất bại</option>
-                <option value="Canceled">Đã hủy</option>
+              <Select
+                value={filterStatus || '__all__'}
+                onValueChange={(val) => setFilterStatus(val === '__all__' ? '' : val)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Tất cả trạng thái" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">Tất cả trạng thái</SelectItem>
+                  <SelectItem value="Pending">Chờ xác nhận</SelectItem>
+                  <SelectItem value="Success">Thành công</SelectItem>
+                  <SelectItem value="VNPAY_Pending">Chờ VNPay</SelectItem>
+                  <SelectItem value="Failed">Thất bại</SelectItem>
+                  <SelectItem value="Canceled">Đã hủy</SelectItem>
+                </SelectContent>
               </Select>
             </div>
 
@@ -227,6 +235,7 @@ const ManageTransactions = () => {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-12 text-center">STT</TableHead>
                   <TableHead>Mã GD</TableHead>
                   <TableHead>Người nộp</TableHead>
                   <TableHead>Đơn vị</TableHead>
@@ -241,13 +250,16 @@ const ManageTransactions = () => {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={canConfirm ? 9 : 8} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={canConfirm ? 10 : 9} className="text-center py-10 text-muted-foreground">
                       Đang tải dữ liệu...
                     </TableCell>
                   </TableRow>
                 ) : currentTransactions.length > 0 ? (
-                  currentTransactions.map((t) => (
+                  currentTransactions.map((t, idx) => (
                     <TableRow key={t.id}>
+                      <TableCell className="text-center text-muted-foreground font-medium">
+                        {(currentPage - 1) * pageSize + idx + 1}
+                      </TableCell>
                       <TableCell className="whitespace-nowrap">
                         <span className="font-mono text-xs font-semibold text-primary">
                           {t.transactionCode || `#${t.id}`}
@@ -296,7 +308,7 @@ const ManageTransactions = () => {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={canConfirm ? 9 : 8} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={canConfirm ? 10 : 9} className="text-center py-10 text-muted-foreground">
                       Không có giao dịch nào.
                     </TableCell>
                   </TableRow>

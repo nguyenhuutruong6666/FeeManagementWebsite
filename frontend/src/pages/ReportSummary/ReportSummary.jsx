@@ -5,7 +5,7 @@ import api from '../../services/api';
 import { useToast } from '../../components/Common/ToastNotification';
 import { formatCurrency } from '../../utils/formatters';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Select } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PageHeader } from '@/components/ui/page-header';
 
 const ReportSummary = () => {
@@ -71,12 +71,17 @@ const ReportSummary = () => {
         description={`Thống kê trực quan tình hình thu chi đoàn phí và hoạt động năm ${year}`}
         actions={
           <div className="w-32">
-            <Select value={year} onChange={(e) => setYear(parseInt(e.target.value))}>
-              {years.map((y) => (
-                <option key={y} value={y}>
-                  Năm {y}
-                </option>
-              ))}
+            <Select value={String(year)} onValueChange={(val) => setYear(parseInt(val))}>
+              <SelectTrigger>
+                <SelectValue placeholder="Chọn năm" />
+              </SelectTrigger>
+              <SelectContent>
+                {years.map((y) => (
+                  <SelectItem key={y} value={String(y)}>
+                    Năm {y}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
           </div>
         }

@@ -62,7 +62,7 @@ const ActivityProposal = () => {
         }
       />
 
-      <Card className="max-w-2xl mx-auto">
+      <Card>
         <CardHeader>
           <CardTitle>Nội dung đề xuất</CardTitle>
           <CardDescription>Điền đầy đủ thông tin chương trình và kinh phí dự kiến</CardDescription>

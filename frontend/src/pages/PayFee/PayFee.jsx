@@ -4,6 +4,7 @@ import { CreditCard, Banknote, CheckCircle2, Clock, BellRing, ClipboardCheck, Re
 import useAuthStore from '../../store/authStore';
 import api from '../../services/api';
 import { useToast } from '../../components/Common/ToastNotification';
+import ConfirmModal from '../../components/Common/ConfirmModal';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ const PayFee = () => {
   const [showAll, setShowAll] = useState(false);
   const [loading, setLoading] = useState(true);
   const [payingId, setPayingId] = useState(null);
+  const [confirmPay, setConfirmPay] = useState({ isOpen: false, obligation: null, method: '' });
 
   const isBCH = ['BCH Chi đoàn', 'BCH Khoa', 'BCH Trường'].includes(user?.roleName) || user?.isAdmin === 1;
 
@@ -38,7 +40,10 @@ const PayFee = () => {
     fetchObligations();
   }, [fetchObligations]);
 
-  const handlePay = async (obligation, method) => {
+  const handlePay = async () => {
+    const { obligation, method } = confirmPay;
+    if (!obligation || !method) return;
+    setConfirmPay({ isOpen: false, obligation: null, method: '' });
     setPayingId(obligation.id);
     try {
       const res = await api.post('/fee-payments', {
@@ -48,7 +53,13 @@ const PayFee = () => {
       });
       if (res.success) {
         if (method === 'VNPAY' && res.data?.paymentUrl) {
-          window.location.href = res.data.paymentUrl;
+          const url = String(res.data.paymentUrl);
+          if (url.startsWith('https://') || url.startsWith('http://localhost')) {
+            toast.info('Đang chuyển hướng đến cổng thanh toán VNPay...');
+            window.location.href = url;
+          } else {
+            toast.error('URL thanh toán không hợp lệ.');
+          }
         } else {
           toast.success(res.message || 'Đã ghi nhận thanh toán thành công!');
           fetchObligations();
@@ -160,11 +171,18 @@ const PayFee = () => {
 
                   {!isPaid && !isCashPending && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <Button disabled={isPaying} onClick={() => handlePay(o, 'VNPAY')}>
+                      <Button
+                        disabled={isPaying}
+                        onClick={() => setConfirmPay({ isOpen: true, obligation: o, method: 'VNPAY' })}
+                      >
                         <CreditCard className="h-4 w-4" />
                         {isPaying ? 'Đang xử lý...' : 'Thanh toán VNPay'}
                       </Button>
-                      <Button variant="outline" disabled={isPaying} onClick={() => handlePay(o, 'Cash')}>
+                      <Button
+                        variant="outline"
+                        disabled={isPaying}
+                        onClick={() => setConfirmPay({ isOpen: true, obligation: o, method: 'Cash' })}
+                      >
                         <Banknote className="h-4 w-4" />
                         {isPaying ? 'Đang xử lý...' : 'Nộp tiền mặt'}
                       </Button>
@@ -194,6 +212,22 @@ const PayFee = () => {
           </CardContent>
         </Card>
       )}
+      <ConfirmModal
+        isOpen={confirmPay.isOpen}
+        toggle={() => setConfirmPay({ isOpen: false, obligation: null, method: '' })}
+        title={confirmPay.method === 'VNPAY' ? 'Xác nhận thanh toán VNPay' : 'Xác nhận nộp tiền mặt'}
+        message={
+          confirmPay.obligation
+            ? confirmPay.method === 'VNPAY'
+              ? `Bạn sẽ được chuyển sang cổng thanh toán VNPay để nộp ${formatCurrency(confirmPay.obligation.amount)} cho kỳ ${confirmPay.obligation.periodLabel}. Tiếp tục?`
+              : `Gửi yêu cầu nộp tiền mặt ${formatCurrency(confirmPay.obligation.amount)} cho kỳ ${confirmPay.obligation.periodLabel}? BCH Chi đoàn sẽ xác nhận sau khi nhận tiền.`
+            : ''
+        }
+        onConfirm={handlePay}
+        confirmText={confirmPay.method === 'VNPAY' ? 'Chuyển sang VNPay' : 'Gửi yêu cầu nộp'}
+        cancelText="Hủy bỏ"
+        variant="info"
+      />
     </div>
   );
 };

@@ -1,7 +1,8 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import useAuthStore from './store/authStore';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Layout from './components/Layout/Layout';
+import { performTokenRefresh } from './services/api';
 
 import Login from './pages/Login/Login';
 import Dashboard from './pages/Dashboard/Dashboard';
@@ -29,6 +30,7 @@ import AllocateTransfer from './pages/FeeCashbookSummary/AllocateTransfer';
 import ApproveFeePeriod from './pages/FeeCashbookSummary/ApproveFeePeriod';
 import ConfirmCashPayment from './pages/PayFee/ConfirmCashPayment';
 import RemindDebtors from './pages/PayFee/RemindDebtors';
+import VnpayReturn from './pages/PayFee/VnpayReturn';
 import ActivityProposal from './pages/ActivityManagement/ActivityProposal';
 import ActivityApproval from './pages/ActivityManagement/ActivityApproval';
 import Disbursement from './pages/ActivityManagement/Disbursement';
@@ -64,7 +66,34 @@ const TitleUpdater = () => {
 };
 
 const ProtectedRoute = ({ children, requiredRoles }) => {
-  const { isAuthenticated, user } = useAuthStore();
+  const { isAuthenticated, user, token, logout } = useAuthStore();
+  const [hydrating, setHydrating] = useState(isAuthenticated && !token);
+
+  useEffect(() => {
+    let active = true;
+    if (isAuthenticated && !token) {
+      performTokenRefresh()
+        .catch(() => {
+          if (active) logout();
+        })
+        .finally(() => {
+          if (active) setHydrating(false);
+        });
+    } else {
+      setHydrating(false);
+    }
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, token, logout]);
+
+  if (hydrating) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background text-sm text-muted-foreground">
+        Đang khôi phục phiên đăng nhập...
+      </div>
+    );
+  }
 
   if (!isAuthenticated || !user) return <Navigate to="/login" replace />;
 
@@ -118,6 +147,7 @@ function App() {
 
         {/* All authenticated */}
         <Route path="/payfee" element={<ProtectedRoute><PayFee /></ProtectedRoute>} />
+        <Route path="/payfee/vnpay-return" element={<ProtectedRoute><VnpayReturn /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
         <Route path="/profile/changepassword" element={<ProtectedRoute><ChangePassword /></ProtectedRoute>} />
 

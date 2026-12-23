@@ -8,7 +8,7 @@ import { useToast } from '../../components/Common/ToastNotification';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Select } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PageHeader } from '@/components/ui/page-header';
 
@@ -61,13 +61,18 @@ const FeeCashbookSummary = () => {
         description={`${unitName} • Cấp quản lý: ${userRole || 'Quản trị viên'}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="w-28">
-              <Select value={year} onChange={(e) => setYear(parseInt(e.target.value))}>
-                {years.map((y) => (
-                  <option key={y} value={y}>
-                    Năm {y}
-                  </option>
-                ))}
+            <div className="w-32">
+              <Select value={String(year)} onValueChange={(val) => setYear(parseInt(val))}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Chọn năm" />
+                </SelectTrigger>
+                <SelectContent>
+                  {years.map((y) => (
+                    <SelectItem key={y} value={String(y)}>
+                      Năm {y}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
               </Select>
             </div>
             <Button variant="outline" asChild>
@@ -172,6 +177,7 @@ const FeeCashbookSummary = () => {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-12 text-center">STT</TableHead>
                   <TableHead>Ngày giao dịch</TableHead>
                   <TableHead>Loại</TableHead>
                   <TableHead>Hạng mục</TableHead>
@@ -183,15 +189,18 @@ const FeeCashbookSummary = () => {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
                       Đang tải dữ liệu sổ quỹ...
                     </TableCell>
                   </TableRow>
                 ) : transactions.length > 0 ? (
-                  transactions.map((t) => {
+                  transactions.map((t, idx) => {
                     const isIncome = t.transactionType === 'income';
                     return (
                       <TableRow key={t.id}>
+                        <TableCell className="text-center text-muted-foreground font-medium">
+                          {idx + 1}
+                        </TableCell>
                         <TableCell className="whitespace-nowrap">{formatDate(t.transactionDate)}</TableCell>
                         <TableCell className="whitespace-nowrap">
                           <Badge variant={isIncome ? 'success' : 'destructive'}>
@@ -218,7 +227,7 @@ const FeeCashbookSummary = () => {
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
                       Chưa có giao dịch nào trong sổ quỹ năm {year}.
                     </TableCell>
                   </TableRow>

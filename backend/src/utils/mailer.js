@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { escapeHtml } from '../middlewares/sanitize.middleware.js';
 
 const createTransporter = () => {
   if (process.env.MAIL_HOST) {
@@ -24,15 +25,17 @@ const createTransporter = () => {
 
 export const sendRemindEmail = async (to, fullName, periodLabel, amount, dueDate) => {
   const transporter = createTransporter();
+  const safeName = escapeHtml(fullName || '');
+  const safePeriod = escapeHtml(periodLabel || '');
   const mailOptions = {
     from: `"Hệ thống Quản lý Đoàn phí" <${process.env.MAIL_USER}>`,
     to,
-    subject: `[NHẮC NỢ ĐOÀN PHÍ] - ${periodLabel}`,
+    subject: `[NHẮC NỢ ĐOÀN PHÍ] - ${safePeriod}`,
     html: `
       <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
         <h2 style="color: #d32f2f;">Thông báo nhắc nợ Đoàn phí</h2>
-        <p>Chào bạn <strong>${fullName}</strong>,</p>
-        <p>Hệ thống ghi nhận bạn hiện vẫn chưa hoàn thành nghĩa vụ nộp Đoàn phí cho kỳ: <strong>${periodLabel}</strong>.</p>
+        <p>Chào bạn <strong>${safeName}</strong>,</p>
+        <p>Hệ thống ghi nhận bạn hiện vẫn chưa hoàn thành nghĩa vụ nộp Đoàn phí cho kỳ: <strong>${safePeriod}</strong>.</p>
         <p>Thông tin chi tiết:</p>
         <ul>
           <li><strong>Số tiền:</strong> ${new Intl.NumberFormat('vi-VN').format(amount)} đ</li>

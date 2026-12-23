@@ -1,13 +1,14 @@
 import { AlertTriangle, Info, Trash2 } from 'lucide-react';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 const VARIANT_CONFIG = {
   danger: {
@@ -41,29 +42,27 @@ const ConfirmModal = ({
   const Icon = config.Icon;
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) toggle(); }}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
+    <AlertDialog open={isOpen} onOpenChange={(open) => { if (!open) toggle(); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
           <div className="flex items-start gap-3">
             <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${config.iconBg}`}>
               <Icon className="h-5 w-5" />
             </div>
-            <div className="space-y-1">
-              <DialogTitle>{title}</DialogTitle>
-              <DialogDescription className="pt-1 leading-relaxed">{message}</DialogDescription>
+            <div className="space-y-1.5">
+              <AlertDialogTitle>{title}</AlertDialogTitle>
+              <AlertDialogDescription>{message}</AlertDialogDescription>
             </div>
           </div>
-        </DialogHeader>
-        <DialogFooter className="mt-2">
-          <Button type="button" variant="outline" onClick={toggle}>
-            {cancelText}
-          </Button>
-          <Button type="button" variant={config.btnVariant} onClick={onConfirm}>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={toggle}>{cancelText}</AlertDialogCancel>
+          <AlertDialogAction variant={config.btnVariant} onClick={onConfirm}>
             {confirmText}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 };
 

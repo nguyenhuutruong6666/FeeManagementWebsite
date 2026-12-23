@@ -129,6 +129,7 @@ const ConfirmCashPayment = () => {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-12 text-center">STT</TableHead>
                   <TableHead>Đoàn viên</TableHead>
                   <TableHead>Đơn vị</TableHead>
                   <TableHead>Mã giao dịch</TableHead>
@@ -140,19 +141,22 @@ const ConfirmCashPayment = () => {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
                       Đang tải dữ liệu...
                     </TableCell>
                   </TableRow>
                 ) : payments.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
                       Không có khoản thu tiền mặt nào đang chờ xác nhận.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  payments.map((payment) => (
+                  payments.map((payment, idx) => (
                     <TableRow key={payment.id}>
+                      <TableCell className="text-center text-muted-foreground font-medium">
+                        {idx + 1}
+                      </TableCell>
                       <TableCell className="font-medium text-foreground">
                         {payment.payer?.fullName || '---'}
                       </TableCell>

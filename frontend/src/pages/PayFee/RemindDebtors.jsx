@@ -122,6 +122,7 @@ const RemindDebtors = () => {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-12 text-center">STT</TableHead>
                   <TableHead>Đoàn viên</TableHead>
                   <TableHead>Đơn vị</TableHead>
                   <TableHead>Kỳ phí nợ</TableHead>
@@ -133,19 +134,22 @@ const RemindDebtors = () => {
               <TableBody>
                 {loadingList ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
                       Đang tải dữ liệu...
                     </TableCell>
                   </TableRow>
                 ) : obligations.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
                       Không có đoàn viên nào đang nợ phí.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  obligations.map((obl) => (
+                  obligations.map((obl, idx) => (
                     <TableRow key={obl.id}>
+                      <TableCell className="text-center text-muted-foreground font-medium">
+                        {idx + 1}
+                      </TableCell>
                       <TableCell>
                         <div className="font-medium text-foreground">{obl.user?.fullName}</div>
                         <div className="text-xs text-muted-foreground">{obl.user?.email}</div>

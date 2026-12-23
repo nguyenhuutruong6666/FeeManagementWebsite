@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PageHeader } from '@/components/ui/page-header';
 
 const AllocateTransfer = () => {
@@ -108,7 +108,7 @@ const AllocateTransfer = () => {
         }
       />
 
-      <Card className="max-w-2xl mx-auto">
+      <Card>
         <CardHeader>
           <CardTitle>Lập bảng phân bổ kỳ phí</CardTitle>
           <CardDescription>Số tiền chuyển nộp cấp trên sẽ chờ đơn vị nhận xác nhận</CardDescription>
@@ -173,15 +173,22 @@ const AllocateTransfer = () => {
 
             <div className="space-y-2">
               <Label>Đơn vị cấp trên tiếp nhận <span className="text-destructive">*</span></Label>
-              <Select value={transferUnitId} onChange={(e) => setTransferUnitId(e.target.value)} required>
-                <option value="">-- Chọn đơn vị nhận --</option>
-                {units
-                  .filter((u) => u.id !== user?.unitId)
-                  .map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.unit?.title} ({u.brand?.title})
-                    </option>
-                  ))}
+              <Select
+                value={transferUnitId ? String(transferUnitId) : undefined}
+                onValueChange={(val) => setTransferUnitId(val)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="-- Chọn đơn vị nhận --" />
+                </SelectTrigger>
+                <SelectContent>
+                  {units
+                    .filter((u) => u.id !== user?.unitId)
+                    .map((u) => (
+                      <SelectItem key={u.id} value={String(u.id)}>
+                        {u.unit?.title} ({u.brand?.title})
+                      </SelectItem>
+                    ))}
+                </SelectContent>
               </Select>
             </div>
 

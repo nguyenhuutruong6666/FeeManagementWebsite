@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { PageHeader } from '@/components/ui/page-header';
 
@@ -115,7 +115,7 @@ const EditUser = () => {
         }
       />
 
-      <Card className="max-w-3xl mx-auto">
+      <Card>
         <CardHeader>
           <CardTitle>Hồ sơ chi tiết</CardTitle>
           <CardDescription>Tài khoản: {formData.userName}</CardDescription>
@@ -149,10 +149,18 @@ const EditUser = () => {
                 </div>
                 <div className="space-y-2">
                   <Label>Giới tính</Label>
-                  <Select name="gender" value={formData.gender} onChange={handleChange}>
-                    <option value="">-- Chưa rõ --</option>
-                    <option value="1">Nam</option>
-                    <option value="0">Nữ</option>
+                  <Select
+                    value={formData.gender === '' ? '__none__' : String(formData.gender)}
+                    onValueChange={(val) => setFormData((prev) => ({ ...prev, gender: val === '__none__' ? '' : val }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="-- Chưa rõ --" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">-- Chưa rõ --</SelectItem>
+                      <SelectItem value="1">Nam</SelectItem>
+                      <SelectItem value="0">Nữ</SelectItem>
+                    </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
@@ -174,13 +182,20 @@ const EditUser = () => {
                 {user?.isAdmin === 1 ? (
                   <div className="space-y-2">
                     <Label>Đơn vị <span className="text-destructive">*</span></Label>
-                    <Select name="unitId" required value={formData.unitId} onChange={handleChange}>
-                      <option value="">-- Chọn đơn vị --</option>
-                      {units.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.unit?.title} ({u.brand?.title})
-                        </option>
-                      ))}
+                    <Select
+                      value={formData.unitId ? String(formData.unitId) : undefined}
+                      onValueChange={(val) => setFormData((prev) => ({ ...prev, unitId: val }))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="-- Chọn đơn vị --" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {units.map((u) => (
+                          <SelectItem key={u.id} value={String(u.id)}>
+                            {u.unit?.title} ({u.brand?.title})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
                     </Select>
                   </div>
                 ) : (
@@ -199,12 +214,20 @@ const EditUser = () => {
                 {user?.isAdmin === 1 ? (
                   <div className="space-y-2">
                     <Label>Vai trò</Label>
-                    <Select name="roleName" value={formData.roleName} onChange={handleChange}>
-                      <option value="Quản trị viên">Quản trị viên (Admin)</option>
-                      <option value="BCH Trường">BCH Trường</option>
-                      <option value="BCH Khoa">BCH Khoa</option>
-                      <option value="BCH Chi đoàn">BCH Chi đoàn</option>
-                      <option value="Đoàn viên">Đoàn viên</option>
+                    <Select
+                      value={formData.roleName}
+                      onValueChange={(val) => setFormData((prev) => ({ ...prev, roleName: val }))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Chọn vai trò" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Quản trị viên">Quản trị viên (Admin)</SelectItem>
+                        <SelectItem value="BCH Trường">BCH Trường</SelectItem>
+                        <SelectItem value="BCH Khoa">BCH Khoa</SelectItem>
+                        <SelectItem value="BCH Chi đoàn">BCH Chi đoàn</SelectItem>
+                        <SelectItem value="Đoàn viên">Đoàn viên</SelectItem>
+                      </SelectContent>
                     </Select>
                     {formData.roleName === 'Quản trị viên' && (
                       <p className="flex items-center gap-1 text-xs text-amber-600">

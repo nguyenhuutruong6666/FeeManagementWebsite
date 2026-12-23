@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { PageHeader } from '@/components/ui/page-header';
 
@@ -88,7 +88,7 @@ const GenerateFeeObligation = () => {
         }
       />
 
-      <Card className="max-w-2xl mx-auto">
+      <Card>
         <CardHeader>
           <CardTitle>Tham số phát lệnh thu phí</CardTitle>
           <CardDescription>Hệ thống sẽ tự động bỏ qua các đoàn viên đã có nghĩa vụ trong cùng kỳ này</CardDescription>
@@ -98,17 +98,20 @@ const GenerateFeeObligation = () => {
             <div className="space-y-2">
               <Label>Chọn chính sách đoàn phí <span className="text-destructive">*</span></Label>
               <Select
-                required
                 disabled={loadingPolicies}
-                value={policyId}
-                onChange={(e) => setPolicyId(e.target.value)}
+                value={policyId ? String(policyId) : undefined}
+                onValueChange={(val) => setPolicyId(val)}
               >
-                <option value="">{loadingPolicies ? 'Đang tải...' : '-- Chọn chính sách --'}</option>
-                {policies.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    [{p.status}] {p.policyName} — {p.cycle} — {formatCurrency(p.standardAmount)}
-                  </option>
-                ))}
+                <SelectTrigger>
+                  <SelectValue placeholder={loadingPolicies ? 'Đang tải...' : '-- Chọn chính sách --'} />
+                </SelectTrigger>
+                <SelectContent>
+                  {policies.map((p) => (
+                    <SelectItem key={p.id} value={String(p.id)}>
+                      [{p.status}] {p.policyName} — {p.cycle} — {formatCurrency(p.standardAmount)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
               </Select>
             </div>
 
